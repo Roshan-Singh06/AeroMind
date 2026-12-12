@@ -85,7 +85,12 @@ with chat_tab:
                     st.success("Saved as a candidate. Approve it in the Learning Vault before JARVIS uses it.")
                 if c2.button("Needs correction", key=f"feedback_bad_{message_index}"):
                     record_feedback(question, message["content"], "negative")
-                    st.info("Feedback recorded. Add the correction to the review queue.")
+                    st.info("Feedback recorded. Add the correction below.")
+                correction = st.text_input("What should JARVIS correct or remember?", key=f"correction_{message_index}")
+                if st.button("Submit correction for review", key=f"submit_correction_{message_index}", disabled=not correction.strip()):
+                    record_feedback(question, message["content"], "correction", correction)
+                    add_candidate_memory("correction", "Question: " + question + "\nCorrection from user: " + correction)
+                    st.success("Correction saved as a candidate. Approve it in the Learning Vault to use it in future answers.")
     prompt = st.chat_input("How may I assist you?")
     if prompt:
         with st.chat_message("user"):
