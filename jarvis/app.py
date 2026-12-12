@@ -60,7 +60,7 @@ with st.sidebar:
     st.metric("Approved memories", learning_status["approved_memories"])
     st.metric("Conversation messages", len(st.session_state.messages))
     st.session_state.speak_replies = st.toggle("Voice response (OpenAI)", value=st.session_state.speak_replies)
-    st.session_state.deep_critique = st.toggle("Deep critique for engineering", value=st.session_state.get("deep_critique", True))
+    st.session_state.deep_critique = st.toggle("Deep critique (slower, two AI passes)", value=st.session_state.get("deep_critique", False))
     if st.button("Clear conversation", use_container_width=True):
         st.session_state.messages = []
         st.rerun()
