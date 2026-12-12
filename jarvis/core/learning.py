@@ -30,6 +30,9 @@ def _db():
         id INTEGER PRIMARY KEY AUTOINCREMENT, entity_type TEXT NOT NULL,
         entity_id INTEGER NOT NULL, query TEXT NOT NULL DEFAULT '',
         project TEXT NOT NULL DEFAULT 'general', created_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS feedback_memory (
+        feedback_id INTEGER NOT NULL, entity_type TEXT NOT NULL,
+        entity_id INTEGER NOT NULL, PRIMARY KEY(feedback_id,entity_type,entity_id))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS project_assignments (
         entity_type TEXT NOT NULL, entity_id INTEGER NOT NULL, project TEXT NOT NULL,
         PRIMARY KEY(entity_type, entity_id))""")
@@ -104,10 +107,14 @@ def project_names():
     return ["general"] + [r["project"] for r in rows if r["project"] != "general"]
 
 
-def record_feedback(question, answer, rating, note=""):
+def record_feedback(question, answer, rating, note="", retrieved_items=None):
     with _db() as db:
         cur = db.execute("INSERT INTO feedback(question,answer,rating,note,created_at) VALUES(?,?,?,?,?)",
                          (question[:5000], answer[:12000], rating, note[:2000], _now()))
+        for item in (retrieved_items or []):
+            if item.get("entity_type") in ("evidence", "memory") and item.get("id") is not None:
+                db.execute("INSERT OR IGNORE INTO feedback_memory(feedback_id,entity_type,entity_id) VALUES(?,?,?)",
+                           (cur.lastrowid, item["entity_type"], int(item["id"])))
         return cur.lastrowid
 
 
