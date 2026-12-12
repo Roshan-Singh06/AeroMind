@@ -8,7 +8,7 @@ from core.knowledge import add_text, count_items, search as search_knowledge
 from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats, assign_project, project_names, approved_memories, archive_memory)
 from core.reflection import run_reflection, list_flags, resolve_flag, save_calculation, project_usage
 from core.engineering import calculate
-from integrations.research import search_web
+from integrations.research import grounded_research
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
 
 st.set_page_config(page_title="LEA | Engineering AI", page_icon="🤖", layout="wide")
@@ -216,23 +216,43 @@ with knowledge_tab:
     st.caption("This is evidence-grounded retrieval and curated memory, not automatic model-weight training. Streamlit Cloud disk may be ephemeral; configure persistent storage before depending on long-term retention.")
 
 with research_tab:
-    st.subheader("Web research")
-    st.write("Search public web sources and save useful results into your knowledge vault.")
-    q = st.text_input("Research query", placeholder="e.g. SolidWorks API create sketch extrude")
-    if st.button("Search web", disabled=not q.strip()):
+    st.subheader("Grounded web research")
+    st.write("Gemini uses Google Search to research the question, then returns an answer with source links. Review original sources before approving anything into the Learning Vault.")
+    q = st.text_area("Research question", placeholder="e.g. Compare experimental and XFOIL results for NACA 0012 at Reynolds number 500,000", height=100)
+    if st.button("Research with Google", type="primary", disabled=not q.strip()):
         try:
-            results = search_web(q.strip(), limit=7)
-            st.session_state["research_results"] = results
+            with st.spinner("L.E.A. is searching the web and synthesizing sources..."):
+                st.session_state["grounded_research_result"] = grounded_research(q.strip())
+                st.session_state["grounded_research_query"] = q.strip()
         except Exception as exc:
             st.error(str(exc))
-    for i, item in enumerate(st.session_state.get("research_results", [])):
-        with st.container(border=True):
-            st.markdown(f"**{item['title']}**")
-            st.write(item["snippet"])
-            st.link_button("Open source", item["url"]) if item["url"].startswith("http") else None
-            if st.button("Save to Learning Vault", key=f"save_research_{i}"):
-                add_evidence(item["title"], item["snippet"], [item["url"]], "web_search", project=st.session_state.lea_project)
-                st.success("Added to the pending verification queue. Open and check the source before approving it.")
+    result = st.session_state.get("grounded_research_result")
+    if result:
+        st.caption(f"Provider: Google Gemini · {result.get('model', '')} · API key slot {result.get('key_slot', '?')}")
+        st.markdown("### Research synthesis")
+        st.markdown(result["answer"])
+        sources = result.get("sources", [])
+        if sources:
+            st.markdown("### Sources used")
+            for i, source in enumerate(sources, start=1):
+                st.markdown(f"{i}. [{source['title']}]({source['url']})")
+        else:
+            st.warning("Gemini did not return source metadata for this response. Treat the synthesis as unverified and do not save it as verified evidence.")
+        suggestions = result.get("suggestions", [])
+        if suggestions:
+            st.markdown("### Google Search suggestions")
+            for suggestion in suggestions:
+                st.markdown(f"- [{suggestion}](https://www.google.com/search?q={requests.utils.quote(suggestion)})")
+        if st.button("Save synthesis as pending evidence", disabled=not sources):
+            source_urls = [source["url"] for source in sources]
+            add_evidence(
+                "Web research: " + st.session_state.get("grounded_research_query", "Research"),
+                result["answer"],
+                source_urls,
+                "gemini_google_search_grounding",
+                project=st.session_state.lea_project,
+            )
+            st.success("Saved as pending evidence. Open and inspect the original sources, then approve it in the Learning Vault.")
 
 with github_tab:
     st.subheader("GitHub workspace")
@@ -443,7 +463,7 @@ with system_tab:
     except Exception as exc:
         st.error(str(exc))
     st.write("**Optional integrations**")
-    st.write("• Google Programmable Search: GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX")
+    st.write("• Grounded web research: GEMINI_API_KEYS (or GEMINI_API_KEY) + optional GEMINI_SEARCH_MODEL")
     st.write("• GitHub: GITHUB_TOKEN + GITHUB_REPO + GITHUB_BRANCH")
     st.write("• SolidWorks: Windows local agent prototype is in lea/cad_agent; rectangular extrusion only.")
     st.write("**Learning policy:** LEA retrieves only human-approved evidence and approved personal memories. Feedback becomes a candidate, not an automatic truth.")
