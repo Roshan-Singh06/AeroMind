@@ -26,6 +26,10 @@ def _db():
     conn.execute("""CREATE TABLE IF NOT EXISTS feedback (
         id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, answer TEXT NOT NULL,
         rating TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS retrieval_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, entity_type TEXT NOT NULL,
+        entity_id INTEGER NOT NULL, query TEXT NOT NULL DEFAULT '',
+        project TEXT NOT NULL DEFAULT 'general', created_at TEXT NOT NULL)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS project_assignments (
         entity_type TEXT NOT NULL, entity_id INTEGER NOT NULL, project TEXT NOT NULL,
         PRIMARY KEY(entity_type, entity_id))""")
