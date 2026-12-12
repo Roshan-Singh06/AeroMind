@@ -1,4 +1,4 @@
-"""JARVIS orchestration with evidence-grounded memory and critical-thinking behavior."""
+"""LEA orchestration with evidence-grounded memory and critical-thinking behavior."""
 import io
 import streamlit as st
 from openai import OpenAI
@@ -6,7 +6,7 @@ from core.learning import search_verified, search_memories
 from core.provider_router import generate_reply, _as_keys, _secret
 
 SYSTEM_PROMPT = """
-You are JARVIS: a capable, calm, candid engineering partner inspired by a high-end
+You are LEA: a capable, calm, candid engineering partner inspired by a high-end
 fictional AI assistant, but grounded in real technical limits. You are not a yes-man.
 Help with mechanical engineering, aerospace, CAD, programming, research, projects,
 and practical decisions.
@@ -33,12 +33,12 @@ CRITICAL-THINKING PROTOCOL:
   an unverified claim just because it sounds plausible or appears repeatedly.
 """
 
-def ask_jarvis(messages):
+def ask_lea(messages):
     recent_user = next(
         (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"),
         "",
     )
-    project = st.session_state.get("jarvis_project", "general")
+    project = st.session_state.get("lea_project", "general")
     evidence = search_verified(recent_user, limit=5, project=project) if recent_user else []
     memories = search_memories(recent_user, limit=4, project=project) if recent_user else []
     st.session_state["last_retrieved_knowledge"] = (
