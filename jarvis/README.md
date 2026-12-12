@@ -54,6 +54,27 @@ CAD_AGENT_TOKEN = "same-long-random-token-as-Windows-agent"
 
 The router attempts configured keys in order and then moves to the next provider after rate-limit, quota, authentication, or transient server failures. Provider models, quotas, and billing differ. Use keys you own and are authorized to use. Voice transcription and speech output currently use an OpenAI key.
 
+## Web research configuration
+
+LEA's default research path uses the `ddgs` package for free web-result retrieval and the configured AI provider (Gemini, OpenAI, Groq or OpenRouter) to synthesize the returned snippets. It does not automatically treat snippets as verified facts; sources are saved to the pending Learning Vault queue for human review.
+
+To embed the Google Programmable Search Engine you created, add its Search Engine ID to Streamlit Cloud → App settings → Secrets:
+
+```toml
+GOOGLE_CSE_CX = "your_search_engine_id"
+```
+
+The embedded Google search box uses the Search Engine ID only; it does not require the discontinued/new-customer-restricted Custom Search JSON API. It uses the site patterns and web-search scope configured in the Programmable Search Engine control panel.
+
+Optional Gemini API Google Search grounding is disabled by default because API grounding is not generally available on the no-billing free tier for newer models and may incur charges on eligible paid projects. Only enable it deliberately after checking Google's current pricing and billing settings:
+
+```toml
+ENABLE_GEMINI_SEARCH_GROUNDING = true
+GEMINI_GROUNDING_MODEL = "your-enabled-grounding-model"
+```
+
+Do not enable that flag if you want to remain on the no-billing free API tier. Google AI Studio's interactive grounding preview and API grounding access are not identical entitlements.
+
 ## Local development
 
 ```bash
