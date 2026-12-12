@@ -62,7 +62,7 @@ def respond(prompt):
     with st.spinner("JARVIS is thinking and checking relevant knowledge..."):
         try:
             answer = ask_jarvis(st.session_state.messages)
-            st.session_state.messages.append({"role": "assistant", "content": answer})
+            st.session_state.messages.append({"role": "assistant", "content": answer, "retrieved_items": st.session_state.get("last_retrieved_knowledge", [])})
             return answer
         except Exception as exc:
             st.session_state.messages.pop()
@@ -84,7 +84,7 @@ with chat_tab:
                 question = st.session_state.messages[message_index - 1].get("content", "")
                 c1, c2 = st.columns(2)
                 if c1.button("Useful — learn candidate", key=f"feedback_good_{message_index}"):
-                    record_feedback(question, message["content"], "positive", retrieved_items=st.session_state.get("last_retrieved_knowledge", []))
+                    record_feedback(question, message["content"], "positive", retrieved_items=message.get("retrieved_items", []))
                     add_candidate_memory("interaction", "Question: " + question + "\nHelpful response: " + message["content"], project=st.session_state.jarvis_project)
                     st.success("Saved as a candidate. Approve it in the Learning Vault before JARVIS uses it.")
                 if c2.button("Needs correction", key=f"feedback_bad_{message_index}"):
@@ -92,7 +92,7 @@ with chat_tab:
                     st.info("Feedback recorded. Add the correction below.")
                 correction = st.text_input("What should JARVIS correct or remember?", key=f"correction_{message_index}")
                 if st.button("Submit correction for review", key=f"submit_correction_{message_index}", disabled=not correction.strip()):
-                    record_feedback(question, message["content"], "correction", correction, st.session_state.get("last_retrieved_knowledge", []))
+                    record_feedback(question, message["content"], "correction", correction, message.get("retrieved_items", []))
                     add_candidate_memory("correction", "Question: " + question + "\nCorrection from user: " + correction, project=st.session_state.jarvis_project)
                     st.success("Correction saved as a candidate. Approve it in the Learning Vault to use it in future answers.")
     prompt = st.chat_input("How may I assist you?")
