@@ -1,53 +1,65 @@
-# JARVIS
+# JARVIS — Engineering AI Agent
 
-A cloud-hosted personal AI assistant built with Python, Streamlit, and the OpenAI API.
+JARVIS is an extensible Streamlit assistant intended to become an engineering-focused personal agent. It is deployed separately from the existing AeroMind UAV dashboard.
 
-## Current v0.1 features
+## Current development features
 
-- Streamlit dashboard with JARVIS-inspired styling
-- Text chat using the OpenAI Responses API
-- Voice recording through Streamlit
-- Speech transcription using the OpenAI audio transcription API
-- Conversation history during the current browser session
+- Streamlit command dashboard with text chat, voice transcription, and optional speech output.
+- Multi-provider, OpenAI-compatible model routing with key rotation and provider fallback (OpenAI, Gemini, Groq, OpenRouter).
+- Optional Google Programmable Search Engine integration; optional DuckDuckGo search fallback.
+- SQLite full-text knowledge vault for uploaded TXT, Markdown, PDF, DOCX, and CSV references.
+- Retrieval-augmented answers using relevant knowledge-vault passages.
+- Optional GitHub repository browser and approved file commits through a fine-grained personal access token.
+- Modular integration layout for future local CAD and desktop automation.
 
-## Deploy on Streamlit Community Cloud
+## Streamlit Cloud deployment
 
-1. Open https://share.streamlit.io/
-2. Select this repository: `Roshan-Singh06/AeroMind`
-3. Select branch: `jarvis-development`
-4. Set the app's main file path to: `jarvis/app.py`
-5. Add the following under App settings → Secrets:
+- Repository: `Roshan-Singh06/AeroMind`
+- Branch: `jarvis-development`
+- Main file: `jarvis/app.py`
+
+Add secrets in **App settings → Secrets**. Configure only providers you actually use:
 
 ```toml
-OPENAI_API_KEY = "your-api-key"
+OPENAI_API_KEYS = ["key_one", "key_two"]
 OPENAI_MODEL = "gpt-4.1-mini"
+
+GEMINI_API_KEYS = ["google_ai_studio_key"]
+GEMINI_MODEL = "gemini-2.5-flash"
+GROQ_API_KEYS = ["groq_key"]
+GROQ_MODEL = "llama-3.3-70b-versatile"
+OPENROUTER_API_KEYS = ["openrouter_key"]
+OPENROUTER_MODEL = "openai/gpt-4.1-mini"
+
+GOOGLE_CSE_API_KEY = "google_custom_search_key"
+GOOGLE_CSE_CX = "programmable_search_engine_id"
+
+GITHUB_TOKEN = "fine_grained_github_token"
+GITHUB_REPO = "owner/repository"
+GITHUB_BRANCH = "jarvis-development"
 ```
 
-6. Save and deploy.
+The router attempts configured keys in order and then moves to the next provider after rate-limit, quota, authentication, or transient server failures. Provider models, quotas, and billing differ. Use keys you own and are authorized to use. Voice transcription and speech output currently use an OpenAI key.
 
-The API key must be stored in Streamlit Secrets, never committed to GitHub.
-
-## Run locally
-
-From the repository root:
+## Local development
 
 ```bash
 pip install -r requirements.txt
 streamlit run jarvis/app.py
 ```
 
-## Current limitations
+## SolidWorks automation
 
-- Conversation history is session-only and resets when the session is cleared or expires.
-- Voice input requires microphone permission and a supported browser.
-- Voice output, persistent memory, web search, reminders, document Q&A, and integrations are planned for later milestones.
-- This cloud app cannot directly control the user's personal computer. That requires a separately installed local agent.
+Streamlit Community Cloud cannot directly control SolidWorks installed on a personal Windows PC. Direct CAD automation needs a separately installed Windows-side agent using the SolidWorks COM/API, or a CAD-neutral geometry workflow that exports STEP for SolidWorks to open. The local agent must authenticate requests, validate dimensions and file paths, and require approval before overwriting or exporting files. Do not expose an unauthenticated CAD-control port to the public internet.
 
-## Roadmap
+## Learning and memory
 
-1. Foundation: chat, voice transcription, cloud deployment
-2. Voice output and improved audio interaction
-3. Persistent memory and personal profile
-4. Web search, reminders, notes, and document tools
-5. Optional local computer agent with explicit action approval
-6. Vision and engineering assistant capabilities
+The knowledge vault chunks and indexes uploaded documents for retrieval. This is retrieval-augmented generation (RAG), not automatic model-weight training. It can learn from corrections only when those examples are explicitly saved. Streamlit Cloud's local filesystem may be ephemeral; use a persistent database or object store before relying on long-term memory.
+
+## Safety and limitations
+
+- Never commit API keys or personal access tokens to Git.
+- Use least-privilege GitHub tokens and a dedicated development branch.
+- Require human approval for pushes, merges, destructive actions, CAD overwrites, and external transactions.
+- Web search returns source snippets and links, not a guaranteed complete or authoritative "Google database".
+- This branch has not yet been deployed or end-to-end tested on Streamlit Cloud or a Windows SolidWorks machine.
