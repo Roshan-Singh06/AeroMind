@@ -57,6 +57,28 @@ def ask_jarvis(messages):
         )
         instructions += "\n\nAPPROVED USER CONTEXT (not universal facts):\n" + context
     answer, provider = generate_reply(messages, instructions)
+    deep_review = st.session_state.get("deep_critique", True)
+    engineering_terms = (
+        "design", "calculate", "stress", "pressure", "temperature", "solidworks",
+        "cad", "simulation", "aerospace", "mechanical", "material", "safety factor",
+        "research", "experiment", "equation", "code", "architecture", "project plan",
+    )
+    if deep_review and any(term in recent_user.lower() for term in engineering_terms):
+        review_prompt = (
+            "Act as an independent technical reviewer. Inspect the draft for factual "
+            "errors, invalid assumptions, unit mistakes, missing constraints, unsupported "
+            "claims, unsafe recommendations, and better alternatives. Do not reveal "
+            "private chain-of-thought. Return a corrected, user-facing answer; preserve "
+            "useful content and explicitly flag unresolved uncertainty. If the draft is "
+            "already sound, improve clarity without inventing problems."
+        )
+        review_messages = [
+            {"role": "user", "content": recent_user},
+            {"role": "assistant", "content": answer},
+            {"role": "user", "content": review_prompt},
+        ]
+        answer, review_provider = generate_reply(review_messages, SYSTEM_PROMPT)
+        provider = provider + " + review: " + review_provider
     st.session_state["last_provider"] = provider
     return answer
 
