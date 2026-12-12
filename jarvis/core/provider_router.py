@@ -6,7 +6,7 @@ Supported OpenAI-compatible endpoints: OpenAI, Gemini, Groq and OpenRouter.
 from dataclasses import dataclass
 from typing import Any
 import streamlit as st
-from openai import OpenAI
+from openai import OpenAI, APIConnectionError, APITimeoutError
 
 
 @dataclass
@@ -54,7 +54,7 @@ def _is_retriable(exc: Exception) -> bool:
     code = getattr(getattr(exc, "body", None), "code", None)
     # Rotate on exhausted/rate-limited keys and transient provider failures.
     return status in (401, 402, 403, 408, 429, 500, 502, 503, 504) or isinstance(
-        exc, (TimeoutError, ConnectionError)
+        exc, (TimeoutError, ConnectionError, APIConnectionError, APITimeoutError)
     ) or code in ("insufficient_quota", "rate_limit_exceeded")
 
 
