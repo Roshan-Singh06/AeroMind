@@ -5,7 +5,7 @@ import requests
 import streamlit as st
 from core.brain import ask_jarvis, transcribe_audio, synthesize_speech
 from core.knowledge import add_text, count_items, search as search_knowledge
-from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats, assign_project, project_names)
+from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats, assign_project, project_names, approved_memories, archive_memory)
 from core.reflection import run_reflection, list_flags, resolve_flag, save_calculation, project_usage
 from core.engineering import calculate
 from integrations.research import search_web
@@ -365,6 +365,23 @@ with reflection_tab:
         st.markdown("#### Possible duplicates")
         for item in report["duplicate_candidates"]:
             st.warning(str(item))
+        st.markdown("#### Manually archive redundant memories")
+        st.caption("Archiving is reversible only through a deliberate future restore workflow; the record is retained in SQLite and never hard-deleted. Check duplicate/contradiction flags before acting.")
+        memory_options = approved_memories()
+        if memory_options:
+            labels = {f"#{m['id']} · {m['category']} · {m['project']} · {m['content'][:90]}": m["id"] for m in memory_options}
+            selected_memory_label = st.selectbox("Approved memory to archive", list(labels))
+            archive_reason = st.text_input("Reason for archiving", placeholder="Duplicate of memory #...")
+            archive_confirm = st.checkbox("I confirm this memory should no longer be used in retrieval.")
+            if st.button("Archive selected memory", disabled=not (archive_reason.strip() and archive_confirm)):
+                try:
+                    archive_memory(labels[selected_memory_label], archive_reason)
+                    st.success("Memory archived. The audit record is retained.")
+                    st.rerun()
+                except Exception as exc:
+                    st.error("Archive failed: " + str(exc))
+        else:
+            st.info("No approved memories are available to archive.")
         st.markdown("#### Possible contradictions")
         for item in report["contradiction_candidates"]:
             st.warning(str(item))
