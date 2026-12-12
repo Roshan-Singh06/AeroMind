@@ -1,5 +1,4 @@
-
-streamlit
+streamlit>=1.40
 numpy
 pandas
 scipy
@@ -8,3 +7,7 @@ pydeck
 requests
 shapely
 pyproj
+openai>=1.60
+pypdf
+python-docx
+ddgs
