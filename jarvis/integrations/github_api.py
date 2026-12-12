@@ -65,3 +65,11 @@ def write_file(repo: str, path: str, content: str, branch: str, message: str):
     if sha:
         payload["sha"] = sha
     return _request("PUT", f"/repos/{repo}/contents/{path}", json=payload)
+
+
+def create_pull_request(repo: str, head: str, base: str, title: str, body: str = ""):
+    return _request(
+        "POST",
+        f"/repos/{repo}/pulls",
+        json={"head": head, "base": base, "title": title, "body": body, "draft": True},
+    )
