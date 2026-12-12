@@ -216,43 +216,42 @@ with knowledge_tab:
     st.caption("This is evidence-grounded retrieval and curated memory, not automatic model-weight training. Streamlit Cloud disk may be ephemeral; configure persistent storage before depending on long-term retention.")
 
 with research_tab:
-    st.subheader("Grounded web research")
-    st.write("Gemini uses Google Search to research the question, then returns an answer with source links. Review original sources before approving anything into the Learning Vault.")
-    q = st.text_area("Research question", placeholder="e.g. Compare experimental and XFOIL results for NACA 0012 at Reynolds number 500,000", height=100)
-    if st.button("Research with Google", type="primary", disabled=not q.strip()):
+    st.subheader("Google Search-grounded research")
+    st.write("Gemini searches the public web, synthesizes findings and returns source links. Results are not automatically trusted; save them for human review.")
+    q = st.text_area("Research question", placeholder="e.g. Compare NACA 0012 and NACA 2412 using peer-reviewed aerodynamic studies.", height=90)
+    if st.button("Run grounded research", type="primary", disabled=not q.strip()):
         try:
-            with st.spinner("L.E.A. is searching the web and synthesizing sources..."):
-                st.session_state["grounded_research_result"] = grounded_research(q.strip())
-                st.session_state["grounded_research_query"] = q.strip()
+            with st.spinner("Searching the web and preparing a source-grounded synthesis..."):
+                st.session_state["grounded_research_result"] = grounded_search(q.strip(), limit=10)
+            st.session_state["grounded_research_query"] = q.strip()
         except Exception as exc:
             st.error(str(exc))
     result = st.session_state.get("grounded_research_result")
     if result:
-        st.caption(f"Provider: Google Gemini · {result.get('model', '')} · API key slot {result.get('key_slot', '?')}")
+        st.caption(result.get("provider", "Google Search grounding"))
+        if result.get("grounded"):
+            st.success(f"Grounding returned {len(result['sources'])} source link(s).")
+        else:
+            st.warning("No grounding URLs were returned. Treat this answer as ungrounded.")
         st.markdown("### Research synthesis")
         st.markdown(result["answer"])
-        sources = result.get("sources", [])
-        if sources:
-            st.markdown("### Sources used")
-            for i, source in enumerate(sources, start=1):
-                st.markdown(f"{i}. [{source['title']}]({source['url']})")
-        else:
-            st.warning("Gemini did not return source metadata for this response. Treat the synthesis as unverified and do not save it as verified evidence.")
-        suggestions = result.get("suggestions", [])
-        if suggestions:
-            st.markdown("### Google Search suggestions")
-            for suggestion in suggestions:
-                st.markdown(f"- [{suggestion}](https://www.google.com/search?q={requests.utils.quote(suggestion)})")
-        if st.button("Save synthesis as pending evidence", disabled=not sources):
-            source_urls = [source["url"] for source in sources]
+        st.markdown("### Sources returned by Google Search")
+        for index, source in enumerate(result.get("sources", []), start=1):
+            st.markdown(f"{index}. [{source['title']}]({source['url']})")
+        if result.get("search_suggestions_html"):
+            st.caption("Google Search suggestions")
+            st.components.v1.html(result["search_suggestions_html"], height=72, scrolling=False)
+        if st.button("Save synthesis and source links to Learning Vault"):
+            urls = [source["url"] for source in result.get("sources", [])]
             add_evidence(
-                "Web research: " + st.session_state.get("grounded_research_query", "Research"),
-                result["answer"],
-                source_urls,
-                "gemini_google_search_grounding",
+                "Google-grounded research: " + st.session_state.get("grounded_research_query", "Research"),
+                result["answer"] + "\n\nSource links:\n" + "\n".join(urls),
+                urls,
+                "google_search_grounding",
                 project=st.session_state.lea_project,
             )
-            st.success("Saved as pending evidence. Open and inspect the original sources, then approve it in the Learning Vault.")
+            st.success("Saved as pending evidence. Inspect original sources before approving.")
+    st.caption("Grounding usage, rate limits and charges depend on Google's current API terms.")
 
 with github_tab:
     st.subheader("GitHub workspace")
@@ -453,6 +452,7 @@ with reflection_tab:
 with system_tab:
     st.subheader("System status and setup")
     st.write("**Configured AI providers**")
+    st.write("**Google Search grounding:** " + ("Configured" if google_search_configured() else "Missing Gemini API key"))
     try:
         from core.provider_router import configured_providers
         providers = configured_providers()
