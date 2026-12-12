@@ -1,6 +1,6 @@
-# JARVIS — Engineering AI Agent
+# LEA — Learning & Engineering Assistant
 
-JARVIS is an extensible Streamlit assistant intended to become an engineering-focused personal agent. It is deployed separately from the existing AeroMind UAV dashboard.
+LEA is an extensible Streamlit assistant intended to become an engineering-focused personal agent. It is deployed separately from the existing LEA UAV dashboard.
 
 ## Current development features
 
@@ -15,7 +15,7 @@ JARVIS is an extensible Streamlit assistant intended to become an engineering-fo
 - Reflection Engine: summarizes recurring correction topics, compares positive vs corrective feedback, links answer ratings to the exact retrieved memories, and tracks retrieval/feedback signals for memory usefulness.
 - Knowledge audits: surfaces possible duplicate or contradictory memories and ageing evidence for human review; it never assumes similarity proves truth or age proves a source is false.
 - Human-controlled memory archiving: approved memories can be archived with a reason and audit record; they are not hard-deleted automatically.
-- Project knowledge spaces: separate approved retrieval for AeroMind, Flow Morph, airfoil research, CAD, and custom project spaces, while retaining general knowledge.
+- Project knowledge spaces: separate approved retrieval for LEA, Flow Morph, airfoil research, CAD, and custom project spaces, while retaining general knowledge.
 - Engineering calculation workbench: evaluates restricted arithmetic expressions and cross-checks supported calculations using Python floats and Decimal arithmetic. It does not perform dimensional analysis or certify designs.
 - Automated unit tests cover safe calculation, rejection of arbitrary code, project-scoped retrieval, and feedback-to-memory utility tracking.
 - GitHub repository browser, branch creation, file commits, and draft pull requests through a fine-grained personal access token.
@@ -23,9 +23,9 @@ JARVIS is an extensible Streamlit assistant intended to become an engineering-fo
 
 ## Streamlit Cloud deployment
 
-- Repository: `Roshan-Singh06/AeroMind`
-- Branch: `jarvis-development`
-- Main file: `jarvis/app.py`
+- Repository: `Roshan-Singh06/LEA`
+- Branch: `lea-development`
+- Main file: `lea/app.py`
 
 Add secrets in **App settings → Secrets**. Configure only providers you actually use:
 
@@ -45,7 +45,7 @@ GOOGLE_CSE_CX = "programmable_search_engine_id"
 
 GITHUB_TOKEN = "fine_grained_github_token"
 GITHUB_REPO = "owner/repository"
-GITHUB_BRANCH = "jarvis-development"
+GITHUB_BRANCH = "lea-development"
 
 # Optional SolidWorks bridge (local Streamlit or protected HTTPS endpoint)
 CAD_AGENT_URL = "http://127.0.0.1:8765"
@@ -58,16 +58,16 @@ The router attempts configured keys in order and then moves to the next provider
 
 ```bash
 pip install -r requirements.txt
-streamlit run jarvis/app.py
+streamlit run lea/app.py
 ```
 
 ## SolidWorks automation
 
-A Windows-side SolidWorks COM/API agent now exists under `jarvis/cad_agent`. The first prototype creates a confirmed rectangular sketch-and-extrude part and saves it to `Documents/JARVIS_CAD_OUTPUT`. Install its Windows-only dependency and run it as described in `jarvis/cad_agent/README.md`. The agent binds to loopback, uses a bearer token, validates dimensions and filenames, and requires explicit confirmation. The Streamlit CAD panel can reach it directly only when Streamlit runs on the same PC; Streamlit Cloud cannot reach a user's localhost. Remote use requires a separately secured HTTPS tunnel or outbound agent. This is not yet a full arbitrary-part/assembly/drawing automation system.
+A Windows-side SolidWorks COM/API agent now exists under `lea/cad_agent`. The first prototype creates a confirmed rectangular sketch-and-extrude part and saves it to `Documents/LEA_CAD_OUTPUT`. Install its Windows-only dependency and run it as described in `lea/cad_agent/README.md`. The agent binds to loopback, uses a bearer token, validates dimensions and filenames, and requires explicit confirmation. The Streamlit CAD panel can reach it directly only when Streamlit runs on the same PC; Streamlit Cloud cannot reach a user's localhost. Remote use requires a separately secured HTTPS tunnel or outbound agent. This is not yet a full arbitrary-part/assembly/drawing automation system.
 
 ## Learning and memory
 
-JARVIS uses an evidence-aware learning ledger. Uploaded files and web snippets enter a pending queue; a human must inspect the underlying source and explicitly approve them before they become retrievable evidence. Feedback and corrections create memory candidates, not facts; personal context is used only after explicit approval. Engineering questions can run a second model review pass to critique the first draft for mistakes, missing assumptions, and unsupported claims. This improves context over time without changing the underlying model weights. It is continual memory refinement, not autonomous model retraining. Streamlit Cloud local storage may be ephemeral; configure a persistent database or object store before relying on long-term memory. For important technical claims, verify primary documentation or standards and corroborate independently. The UI review is a human trust decision, not mathematical proof that a source is true.
+LEA uses an evidence-aware learning ledger. Uploaded files and web snippets enter a pending queue; a human must inspect the underlying source and explicitly approve them before they become retrievable evidence. Feedback and corrections create memory candidates, not facts; personal context is used only after explicit approval. Engineering questions can run a second model review pass to critique the first draft for mistakes, missing assumptions, and unsupported claims. This improves context over time without changing the underlying model weights. It is continual memory refinement, not autonomous model retraining. Streamlit Cloud local storage may be ephemeral; configure a persistent database or object store before relying on long-term memory. For important technical claims, verify primary documentation or standards and corroborate independently. The UI review is a human trust decision, not mathematical proof that a source is true.
 
 ## Reflection Engine and engineering workbench
 
@@ -77,7 +77,7 @@ Select an active project in the sidebar or enter a custom project name. New uplo
 
 The calculation workbench accepts arithmetic expressions and selected math functions only; it does not execute arbitrary Python. Decimal cross-checks are available for supported arithmetic. Trigonometric and other transcendental functions do not receive an independent Decimal check. Users must still validate units, dimensions, equations, assumptions, boundary conditions, and safety factors.
 
-GitHub Actions compiles the JARVIS modules and runs the unit tests on pushes to the development branch. A successful CI run is not equivalent to a Streamlit Cloud deployment or SolidWorks integration test.
+GitHub Actions compiles the LEA modules and runs the unit tests on pushes to the development branch. A successful CI run is not equivalent to a Streamlit Cloud deployment or SolidWorks integration test.
 
 ## Safety and limitations
 
