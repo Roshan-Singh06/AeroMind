@@ -76,12 +76,34 @@ def run_reflection(stale_days=365, duplicate_threshold=0.82):
                                                 "ratings": dict(ratings), "correction_examples": [
                                                     {"question": x["question"][:180], "note": x["note"][:300]}
                                                     for x in corrections[:8]]})
+            stop = {"the","and","for","with","that","this","from","have","has","was","were","are","you","your","not","but","what","when","where","how","should","could","would","please","jarvis","answer","response"}
+            correction_terms = Counter(token for row in corrections for token in _tokens((row.get("note","") + " " + row.get("question",""))) if token not in stop)
+            if correction_terms:
+                report["feedback_patterns"].append({"type":"recurring_correction_topics",
+                                                    "top_terms":[{"term":t,"mentions":n} for t,n in correction_terms.most_common(12)]})
+            report["feedback_patterns"].append({"type":"success_failure_comparison",
+                                                "positive_feedback": ratings.get("positive",0),
+                                                "negative_or_correction_feedback": ratings.get("negative",0)+ratings.get("correction",0),
+                                                "positive_examples":[r["question"][:180] for r in feedback if r["rating"]=="positive"][:5],
+                                                "correction_examples":[r["question"][:180] for r in corrections[:5]],
+                                                "interpretation":"Descriptive comparison only; feedback volume and wording do not establish causation."})
         memories = [dict(r) for r in db.execute("SELECT * FROM memories WHERE status='approved' ORDER BY id")]
         usage = {r["entity_id"]: r["hits"] for r in db.execute(
             "SELECT entity_id,COUNT(*) AS hits FROM retrieval_events WHERE entity_type='memory' GROUP BY entity_id")}
+        utility = {r["entity_id"]: dict(r) for r in db.execute(
+            "SELECT fm.entity_id,COUNT(*) AS linked_feedback,"
+            "SUM(CASE WHEN f.rating='positive' THEN 1 ELSE 0 END) AS positive,"
+            "SUM(CASE WHEN f.rating IN ('negative','correction') THEN 1 ELSE 0 END) AS corrective "
+            "FROM feedback_memory fm JOIN feedback f ON f.id=fm.feedback_id "
+            "WHERE fm.entity_type='memory' GROUP BY fm.entity_id")}
         for m in memories:
+            signal = utility.get(m["id"], {})
             report["memory_usage"].append({"id": m["id"], "category": m["category"],
-                                           "retrievals": usage.get(m["id"], 0), "content": m["content"][:240]})
+                                           "retrievals": usage.get(m["id"], 0),
+                                           "linked_feedback": signal.get("linked_feedback", 0),
+                                           "positive_feedback": signal.get("positive", 0),
+                                           "negative_or_correction": signal.get("corrective", 0),
+                                           "content": m["content"][:240]})
         for i, a in enumerate(memories):
             for b in memories[i+1:]:
                 score = _similarity(a["content"], b["content"])
