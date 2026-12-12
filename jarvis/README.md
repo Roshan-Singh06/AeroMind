@@ -10,7 +10,8 @@ JARVIS is an extensible Streamlit assistant intended to become an engineering-fo
 - Evidence-aware learning ledger for uploaded TXT, Markdown, PDF, DOCX, CSV and web research sources.
 - Human-reviewed verification queue: only explicitly approved evidence enters factual retrieval; pending and rejected claims remain excluded.
 - Long-term user-memory candidates generated from feedback, with explicit approval/rejection before future retrieval.
-- Critical-thinking behavior: checks assumptions, units, constraints, alternatives, uncertainty and conflicting sources.
+- Critical-thinking behavior: checks assumptions, units, constraints, alternatives, uncertainty and conflicting sources; optional second-pass critique for engineering answers.
+- Explicit user corrections and answer feedback are recorded as reviewable memory candidates.
 - GitHub repository browser, branch creation, file commits, and draft pull requests through a fine-grained personal access token.
 - Modular integration layout for future local CAD and desktop automation.
 
@@ -60,7 +61,7 @@ A Windows-side SolidWorks COM/API agent now exists under `jarvis/cad_agent`. The
 
 ## Learning and memory
 
-JARVIS uses an evidence-aware learning ledger. Uploaded files and web snippets enter a pending queue; a human must inspect the underlying source and explicitly approve them before they become retrievable evidence. Feedback creates memory candidates, not facts; personal context is used only after explicit approval. This improves context over time without changing the underlying model weights. It is continual memory refinement, not autonomous model retraining. Streamlit Cloud local storage may be ephemeral; configure a persistent database or object store before relying on long-term memory. For important technical claims, verify primary documentation or standards and corroborate independently. The UI review is a human trust decision, not mathematical proof that a source is true.
+JARVIS uses an evidence-aware learning ledger. Uploaded files and web snippets enter a pending queue; a human must inspect the underlying source and explicitly approve them before they become retrievable evidence. Feedback and corrections create memory candidates, not facts; personal context is used only after explicit approval. Engineering questions can run a second independent model pass to critique the first draft for mistakes, missing assumptions, and unsupported claims. This improves context over time without changing the underlying model weights. It is continual memory refinement, not autonomous model retraining. Streamlit Cloud local storage may be ephemeral; configure a persistent database or object store before relying on long-term memory. For important technical claims, verify primary documentation or standards and corroborate independently. The UI review is a human trust decision, not mathematical proof that a source is true.
 
 ## Safety and limitations
 
