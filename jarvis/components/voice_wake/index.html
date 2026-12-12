@@ -1,0 +1,69 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}body{margin:0;font:14px system-ui,sans-serif;background:transparent;color:#eaf5ff}
+.wrap{border:1px solid #287da5;border-radius:14px;padding:14px;background:linear-gradient(135deg,#102b43,#091827)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{border:1px solid #299fd1;border-radius:10px;padding:10px 16px;background:#123b58;color:#effaff;font-weight:650;cursor:pointer}
+button.stop{border-color:#b85b68;background:#49232b}
+.status{font-weight:700;color:#6ce0b3}.hint{color:#9bb5c9;font-size:12px;margin-top:9px;line-height:1.5}
+#detail{color:#c9dced;margin-top:8px;min-height:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="row"><button id="toggle">🎙 Start listening</button><span class="status" id="status">● Standby</span></div>
+ <div id="detail">Say “Hey LEA” after enabling the microphone.</div>
+ <div class="hint">Keep this LEA tab open and in the foreground. Chrome microphone permission is required. Voice recognition is provided by your browser and may use its speech service.</div>
+</div>
+<script>
+(function(){
+ const toggle=document.getElementById("toggle"),status=document.getElementById("status"),detail=document.getElementById("detail");
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ let recognition=null,listening=false,awake=false,restartTimer=null;
+ function send(value){
+   window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setComponentValue",value:value,dataType:"json"},"*");
+ }
+ function setStatus(label,msg){status.textContent="● "+label;detail.textContent=msg||"";}
+ function norm(s){return s.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
+ function handleTranscript(raw){
+   const text=raw.trim();if(!text)return;
+   const n=norm(text);
+   if(!awake){
+     const match=n.match(/\b(hey|hi)\s+(lea|leah|lia|l e a)\b/);
+     if(!match){setStatus("Listening","Wake phrase: “Hey LEA”.");return;}
+     const at=n.indexOf(match[0])+match[0].length;
+     const remainder=text.slice(Math.min(text.length,at)).replace(/^[\s,.:;-]+/,"").trim();
+     if(remainder){
+       awake=false;setStatus("Command received","Sending your voice command to LEA…");
+       send({event_id:Date.now(),type:"command",command:remainder});
+     }else{
+       awake=true;setStatus("LEA is awake","I'm listening. Give your command now.");
+       send({event_id:Date.now(),type:"wake",command:""});
+     }
+   }else{
+     awake=false;setStatus("Command received","Sending your voice command to LEA…");
+     send({event_id:Date.now(),type:"command",command:text});
+   }
+ }
+ function start(){
+   if(!SR){setStatus("Not supported","Use Google Chrome or Microsoft Edge with speech recognition enabled.");return;}
+   try{
+     recognition=new SR();recognition.lang="en-IN";recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;
+     recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)handleTranscript(e.results[i][0].transcript);}};
+     recognition.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){listening=false;toggle.textContent="🎙 Start listening";setStatus("Microphone blocked","Allow microphone access for this Streamlit site, then try again.");}else{setStatus("Listening issue",e.error);}};
+     recognition.onend=()=>{if(listening){clearTimeout(restartTimer);restartTimer=setTimeout(()=>{try{recognition&&recognition.start();}catch(e){}},500);}};
+     listening=true;awake=false;recognition.start();toggle.textContent="■ Stop listening";toggle.classList.add("stop");setStatus("Listening","Say “Hey LEA” to wake your assistant.");
+   }catch(e){listening=false;setStatus("Could not start",e.message);}
+ }
+ function stop(){listening=false;awake=false;clearTimeout(restartTimer);if(recognition){try{recognition.onend=null;recognition.stop();}catch(e){}}toggle.textContent="🎙 Start listening";toggle.classList.remove("stop");setStatus("Standby","Microphone is off.");}
+ toggle.addEventListener("click",()=>listening?stop():start());
+ window.addEventListener("message",e=>{const d=e.data||{};if(d.type==="streamlit:render"){window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setFrameHeight",height:155},"*");}});
+ window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:componentReady",apiVersion:1},"*");
+ window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setFrameHeight",height:155},"*");
+})();
+</script>
+</body></html>
