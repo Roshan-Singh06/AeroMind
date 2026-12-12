@@ -8,3 +8,4 @@ pydeck
 requests
 shapely
 pyproj
+openai
