@@ -4,6 +4,7 @@ import requests
 import streamlit as st
 from core.brain import ask_jarvis, transcribe_audio, synthesize_speech
 from core.knowledge import add_text, count_items, search as search_knowledge
+from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats)
 from integrations.research import search_web
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
 
@@ -33,6 +34,9 @@ with st.sidebar:
     st.caption("AeroMind · JARVIS development branch")
     st.divider()
     st.metric("Knowledge chunks", count_items())
+    learning_status = learning_stats()
+    st.metric("Verified sources", learning_status["verified_sources"])
+    st.metric("Approved memories", learning_status["approved_memories"])
     st.metric("Conversation messages", len(st.session_state.messages))
     st.session_state.speak_replies = st.toggle("Voice response (OpenAI)", value=st.session_state.speak_replies)
     if st.button("Clear conversation", use_container_width=True):
@@ -68,9 +72,19 @@ with chat_tab:
     with right:
         st.metric("Turns", len(st.session_state.messages) // 2)
         st.caption(st.session_state.get("last_provider", "Provider not selected yet"))
-    for message in st.session_state.messages:
+    for message_index, message in enumerate(st.session_state.messages):
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
+            if message["role"] == "assistant" and message_index > 0:
+                question = st.session_state.messages[message_index - 1].get("content", "")
+                c1, c2 = st.columns(2)
+                if c1.button("Useful — learn candidate", key=f"feedback_good_{message_index}"):
+                    record_feedback(question, message["content"], "positive")
+                    add_candidate_memory("interaction", "Question: " + question + "\nHelpful response: " + message["content"])
+                    st.success("Saved as a candidate. Approve it in the Learning Vault before JARVIS uses it.")
+                if c2.button("Needs correction", key=f"feedback_bad_{message_index}"):
+                    record_feedback(question, message["content"], "negative")
+                    st.info("Feedback recorded. Add the correction to the review queue.")
     prompt = st.chat_input("How may I assist you?")
     if prompt:
         with st.chat_message("user"):
