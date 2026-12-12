@@ -39,24 +39,37 @@ def ask_jarvis(messages):
     return answer
 
 
-def _openai_client():
+def _openai_audio_call(operation):
     keys = _as_keys(_secret("OPENAI_API_KEYS")) or _as_keys(_secret("OPENAI_API_KEY"))
     if not keys:
         raise RuntimeError("Voice transcription/speech currently requires an OpenAI API key.")
-    return OpenAI(api_key=keys[0], timeout=45.0, max_retries=1)
+    failures = []
+    for index, key in enumerate(keys):
+        try:
+            return operation(OpenAI(api_key=key, timeout=45.0, max_retries=0))
+        except Exception as exc:
+            status = getattr(exc, "status_code", None)
+            if status not in (401, 402, 403, 408, 429, 500, 502, 503, 504):
+                raise
+            failures.append(f"key slot {index + 1}: {type(exc).__name__}")
+    raise RuntimeError("All configured OpenAI voice keys failed: " + "; ".join(failures))
 
 
 def transcribe_audio(audio_bytes, filename="voice_command.wav"):
-    audio_file = io.BytesIO(audio_bytes)
-    audio_file.name = filename
-    result = _openai_client().audio.transcriptions.create(
-        model="gpt-4o-mini-transcribe", file=audio_file
-    )
-    return result.text
+    def run(client):
+        audio_file = io.BytesIO(audio_bytes)
+        audio_file.name = filename
+        result = client.audio.transcriptions.create(
+            model="gpt-4o-mini-transcribe", file=audio_file
+        )
+        return result.text
+    return _openai_audio_call(run)
 
 
 def synthesize_speech(text):
-    response = _openai_client().audio.speech.create(
-        model="gpt-4o-mini-tts", voice="alloy", input=text[:3500]
-    )
-    return response.content
+    def run(client):
+        response = client.audio.speech.create(
+            model="gpt-4o-mini-tts", voice="alloy", input=text[:3500]
+        )
+        return response.content
+    return _openai_audio_call(run)
