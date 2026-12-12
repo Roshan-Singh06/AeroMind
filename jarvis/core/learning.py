@@ -68,7 +68,7 @@ def _now():
 
 
 def _terms(query):
-    return re.findall(r"[\\w-]+", query or "")[:16]
+    return re.findall(r"[\w-]+", query or "")[:16]
 
 
 def _project_name(project):
