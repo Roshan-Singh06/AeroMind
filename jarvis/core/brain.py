@@ -11,8 +11,14 @@ actually performed it. Ask for confirmation before consequential
 actions. Be transparent about uncertainty and limitations.
 """
 
+def get_secret(name, default=""):
+    try:
+        return st.secrets.get(name, default)
+    except Exception:
+        return default
+
 def get_client():
-    api_key = st.secrets.get("OPENAI_API_KEY", "")
+    api_key = get_secret("OPENAI_API_KEY")
     if not api_key:
         raise RuntimeError(
             "OPENAI_API_KEY is missing. Add it under Streamlit "
@@ -21,7 +27,7 @@ def get_client():
     return OpenAI(api_key=api_key)
 
 def ask_jarvis(messages):
-    model = st.secrets.get("OPENAI_MODEL", "gpt-4.1-mini")
+    model = get_secret("OPENAI_MODEL", "gpt-4.1-mini")
     client = get_client()
     response = client.responses.create(
         model=model,
