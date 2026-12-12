@@ -5,7 +5,7 @@ import streamlit as st
 from core.brain import ask_jarvis, transcribe_audio, synthesize_speech
 from core.knowledge import add_text, count_items, search as search_knowledge
 from integrations.research import search_web
-from integrations.github_api import configured_repo, list_files, read_file, write_file
+from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
 
 st.set_page_config(page_title="JARVIS | Engineering AI", page_icon="🤖", layout="wide")
 st.markdown("""
@@ -22,7 +22,7 @@ div.stButton>button{border:1px solid #299fd1;border-radius:10px;background:#102b
 
 for key, default in {
     "messages": [], "last_audio_hash": None, "loaded_github_file": "",
-    "github_editor": "", "speak_replies": False,
+    "github_editor": "", "speak_replies": False, "github_branch_override": "",
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -160,13 +160,35 @@ with github_tab:
     repo = configured_repo()
     branch = ""
     try:
-        branch = st.secrets.get("GITHUB_BRANCH", "jarvis-development")
+        branch = st.session_state.github_branch_override or st.secrets.get("GITHUB_BRANCH", "jarvis-development")
     except Exception:
         branch = "jarvis-development"
     if not repo:
         st.info("Configure GITHUB_TOKEN and GITHUB_REPO in Streamlit Secrets to connect a repository.")
     else:
         st.caption(f"Connected target: {repo} · branch: {branch}")
+        with st.expander("Branch and pull request controls"):
+            base_branch = st.text_input("Create branch from", "main")
+            new_branch = st.text_input("New development branch", "jarvis-task")
+            branch_approved = st.checkbox("I approve creating this branch.", key="approve_new_branch")
+            if st.button("Create branch", disabled=not branch_approved):
+                try:
+                    create_branch(repo, new_branch, base_branch)
+                    st.session_state.github_branch_override = new_branch
+                    st.success(f"Created branch {new_branch}. Reload the file tree to work on it.")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Branch creation failed: {exc}")
+            st.divider()
+            pr_title = st.text_input("Draft pull request title", "JARVIS development changes")
+            pr_body = st.text_area("Pull request summary", "Review the changes before merging.")
+            pr_approved = st.checkbox("I approve opening a draft pull request.", key="approve_draft_pr")
+            if st.button("Open draft pull request", disabled=not pr_approved):
+                try:
+                    result = create_pull_request(repo, branch, base_branch, pr_title, pr_body)
+                    st.success(f"Draft pull request created: {result.get('html_url', 'Pull request opened')}")
+                except Exception as exc:
+                    st.error(f"Pull request creation failed: {exc}")
         if st.button("Load repository file tree"):
             try:
                 st.session_state["github_files"] = list_files(repo, branch)
