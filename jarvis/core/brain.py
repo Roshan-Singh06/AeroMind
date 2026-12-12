@@ -61,7 +61,7 @@ def ask_jarvis(messages):
             for item in memories
         )
         instructions += "\n\nAPPROVED USER CONTEXT (not universal facts):\n" + context
-    answer, provider = generate_reply(messages, instructions)
+    clean_messages = [{"role": m["role"], "content": m["content"]} for m in messages]\n    answer, provider = generate_reply(clean_messages, instructions)
     deep_review = st.session_state.get("deep_critique", True)
     engineering_terms = (
         "design", "calculate", "stress", "pressure", "temperature", "solidworks",
