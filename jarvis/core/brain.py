@@ -4,6 +4,7 @@ import streamlit as st
 from openai import OpenAI
 from core.learning import search_verified, search_memories
 from core.provider_router import generate_reply, _as_keys, _secret
+from integrations.research import grounded_search
 
 SYSTEM_PROMPT = """
 You are LEA: a capable, calm, candid engineering partner inspired by a high-end
@@ -39,6 +40,26 @@ def ask_lea(messages):
         "",
     )
     project = st.session_state.get("lea_project", "general")
+    # Trigger live Google Search for explicit research and time-sensitive requests.
+    web_result = None
+    web_triggers = (
+        "search the web", "search online", "web research", "find sources",
+        "find papers", "research papers", "latest", "recent developments",
+        "current status", "current version", "today", "this week", "look up",
+        "google search", "find recent", "published studies"
+    )
+    lower_question = recent_user.lower()
+    should_search = any(term in lower_question for term in web_triggers) or (
+        "research" in lower_question and any(term in lower_question for term in
+        ("paper", "source", "study", "journal", "standard", "publication"))
+    )
+    if should_search:
+        try:
+            web_result = grounded_search(recent_user, limit=8)
+            st.session_state["last_web_research_error"] = ""
+        except Exception as exc:
+            st.session_state["last_web_research_error"] = str(exc)
+
     evidence = search_verified(recent_user, limit=5, project=project) if recent_user else []
     memories = search_memories(recent_user, limit=4, project=project) if recent_user else []
     st.session_state["last_retrieved_knowledge"] = (
@@ -54,6 +75,17 @@ def ask_lea(messages):
         instructions += (
             "\n\nUSER-REVIEWED VERIFIED EVIDENCE (cite source titles/URLs in your answer "
             "when you rely on it; it may still be incomplete or outdated):\n" + context
+        )
+    if web_result:
+        source_lines = "\\n".join(
+            f"- {item['title']}: {item['url']}" for item in web_result["sources"]
+        )
+        instructions += (
+            "\\n\\nLIVE GOOGLE SEARCH-GROUNDED RESEARCH (fresh web material; "
+            "not yet human-verified):\\n"
+            + web_result["answer"]
+            + "\\n\\nGrounding source links:\\n"
+            + (source_lines or "No source URLs were returned in grounding metadata.")
         )
     if memories:
         context = "\n".join(
@@ -85,6 +117,11 @@ def ask_lea(messages):
         ]
         answer, review_provider = generate_reply(review_messages, SYSTEM_PROMPT)
         provider = provider + " + review: " + review_provider
+    if web_result and web_result["sources"]:
+        answer += "\\n\\n### Web sources\\n" + "\\n".join(
+            f"- [{item['title']}]({item['url']})" for item in web_result["sources"]
+        )
+        st.session_state["last_web_research"] = web_result
     st.session_state["last_provider"] = provider
     return answer
 
