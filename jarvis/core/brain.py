@@ -65,7 +65,7 @@ def ask_jarvis(messages):
     )
     if deep_review and any(term in recent_user.lower() for term in engineering_terms):
         review_prompt = (
-            "Act as an independent technical reviewer. Inspect the draft for factual "
+            "Act as a separate technical reviewer pass. Inspect the draft for factual "
             "errors, invalid assumptions, unit mistakes, missing constraints, unsupported "
             "claims, unsafe recommendations, and better alternatives. Do not reveal "
             "private chain-of-thought. Return a corrected, user-facing answer; preserve "
