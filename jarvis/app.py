@@ -1,5 +1,7 @@
 import hashlib
 import io
+from pathlib import Path
+import streamlit.components.v1 as components
 import re
 import requests
 import streamlit as st
@@ -10,6 +12,10 @@ from core.reflection import run_reflection, list_flags, resolve_flag, save_calcu
 from core.engineering import calculate
 from integrations.research import grounded_research
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
+
+voice_wake_component = components.declare_component(
+    "lea_voice_wake", path=str(Path(__file__).parent / "components" / "voice_wake")
+)
 
 st.set_page_config(page_title="LEA | Engineering AI", page_icon="🤖", layout="wide")
 st.markdown("""
@@ -25,7 +31,7 @@ div.stButton>button{border:1px solid #299fd1;border-radius:10px;background:#102b
 """, unsafe_allow_html=True)
 
 for key, default in {
-    "messages": [], "last_audio_hash": None, "loaded_github_file": "",
+    "messages": [], "last_audio_hash": None, "last_voice_event_id": None, "loaded_github_file": "",
     "github_editor": "", "speak_replies": False, "github_branch_override": "", "lea_project": "general",
 }.items():
     if key not in st.session_state:
@@ -120,7 +126,28 @@ with chat_tab:
                 except Exception as exc:
                     st.warning(f"Voice output unavailable: {exc}")
     st.divider()
-    st.subheader("Voice command")
+    st.subheader("Hands-free voice activation")
+    st.caption("Enable the microphone, then say “Hey LEA” followed by your command. Keep this browser tab open in the foreground.")
+    voice_event = voice_wake_component(key="lea_voice_wake")
+    if isinstance(voice_event, dict) and voice_event.get("event_id") != st.session_state.last_voice_event_id:
+        st.session_state.last_voice_event_id = voice_event.get("event_id")
+        if voice_event.get("type") == "wake":
+            st.info("LEA is awake. I'm listening for your command.")
+        elif voice_event.get("type") == "command" and voice_event.get("command", "").strip():
+            spoken_command = voice_event["command"].strip()
+            st.success("Recognized: " + spoken_command)
+            answer = respond(spoken_command)
+            if answer:
+                with st.chat_message("assistant"):
+                    st.markdown(answer)
+                if st.session_state.speak_replies:
+                    try:
+                        st.audio(synthesize_speech(answer), format="audio/mp3")
+                    except Exception as exc:
+                        st.warning(f"Voice output unavailable: {exc}")
+
+    st.divider()
+    st.subheader("Manual voice recording")
     audio = st.audio_input("Record a command")
     if audio is not None:
         raw = audio.getvalue()
