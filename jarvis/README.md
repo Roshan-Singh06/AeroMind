@@ -9,7 +9,7 @@ JARVIS is an extensible Streamlit assistant intended to become an engineering-fo
 - Optional Google Programmable Search Engine integration; optional DuckDuckGo search fallback.
 - SQLite full-text knowledge vault for uploaded TXT, Markdown, PDF, DOCX, and CSV references.
 - Retrieval-augmented answers using relevant knowledge-vault passages.
-- Optional GitHub repository browser and approved file commits through a fine-grained personal access token.
+- GitHub repository browser, branch creation, file commits, and draft pull requests through a fine-grained personal access token.
 - Modular integration layout for future local CAD and desktop automation.
 
 ## Streamlit Cloud deployment
@@ -37,6 +37,10 @@ GOOGLE_CSE_CX = "programmable_search_engine_id"
 GITHUB_TOKEN = "fine_grained_github_token"
 GITHUB_REPO = "owner/repository"
 GITHUB_BRANCH = "jarvis-development"
+
+# Optional SolidWorks bridge (local Streamlit or protected HTTPS endpoint)
+CAD_AGENT_URL = "http://127.0.0.1:8765"
+CAD_AGENT_TOKEN = "same-long-random-token-as-Windows-agent"
 ```
 
 The router attempts configured keys in order and then moves to the next provider after rate-limit, quota, authentication, or transient server failures. Provider models, quotas, and billing differ. Use keys you own and are authorized to use. Voice transcription and speech output currently use an OpenAI key.
@@ -59,7 +63,8 @@ The knowledge vault chunks and indexes uploaded documents for retrieval. This is
 ## Safety and limitations
 
 - Never commit API keys or personal access tokens to Git.
-- Use least-privilege GitHub tokens and a dedicated development branch.
+- Use least-privilege GitHub tokens (Contents read/write and Pull requests read/write only if needed) and a dedicated development branch.
+- GitHub edits and branch/PR creation require explicit confirmation; merging and destructive operations are not automated.
 - Require human approval for pushes, merges, destructive actions, CAD overwrites, and external transactions.
 - Web search returns source snippets and links, not a guaranteed complete or authoritative "Google database".
 - This branch has not yet been deployed or end-to-end tested on Streamlit Cloud or a Windows SolidWorks machine.
