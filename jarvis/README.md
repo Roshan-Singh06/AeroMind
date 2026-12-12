@@ -50,7 +50,7 @@ streamlit run jarvis/app.py
 
 ## SolidWorks automation
 
-Streamlit Community Cloud cannot directly control SolidWorks installed on a personal Windows PC. Direct CAD automation needs a separately installed Windows-side agent using the SolidWorks COM/API, or a CAD-neutral geometry workflow that exports STEP for SolidWorks to open. The local agent must authenticate requests, validate dimensions and file paths, and require approval before overwriting or exporting files. Do not expose an unauthenticated CAD-control port to the public internet.
+A Windows-side SolidWorks COM/API agent now exists under `jarvis/cad_agent`. The first prototype creates a confirmed rectangular sketch-and-extrude part and saves it to `Documents/JARVIS_CAD_OUTPUT`. Install its Windows-only dependency and run it as described in `jarvis/cad_agent/README.md`. The agent binds to loopback, uses a bearer token, validates dimensions and filenames, and requires explicit confirmation. The Streamlit CAD panel can reach it directly only when Streamlit runs on the same PC; Streamlit Cloud cannot reach a user's localhost. Remote use requires a separately secured HTTPS tunnel or outbound agent. This is not yet a full arbitrary-part/assembly/drawing automation system.
 
 ## Learning and memory
 
