@@ -35,13 +35,13 @@ from visualization.charts import (
 # =====================================================
 
 st.set_page_config(
-    page_title="AeroMind",
+    page_title="LEA",
     page_icon="🚁",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-st.title("🚁 AeroMind")
+st.title("🚁 LEA")
 st.caption(
     "Autonomous UAV Navigation & Digital Twin Platform"
 )
@@ -857,7 +857,7 @@ with tabs[3]:
         st.download_button(
             label="Download trained Q-table",
             data=create_download_buffer(q_table),
-            file_name="aeromind_q_table.npy",
+            file_name="lea_q_table.npy",
             mime="application/octet-stream",
         )
 
@@ -922,7 +922,7 @@ with tabs[4]:
         st.download_button(
             label="Download Flight Log CSV",
             data=df.to_csv(index=False),
-            file_name="aeromind_flight_log.csv",
+            file_name="lea_flight_log.csv",
             mime="text/csv",
         )
 
@@ -942,7 +942,7 @@ st.divider()
 st.markdown(
     """
     <div style="text-align:center">
-        <b>AeroMind</b><br>
+        <b>LEA</b><br>
         Autonomous UAV Simulation Platform<br>
         <small>
         Experimental software | Simulation only |
