@@ -1,144 +1,213 @@
+import hashlib
+import io
 import streamlit as st
-from core.brain import ask_jarvis, transcribe_audio
+from core.brain import ask_jarvis, transcribe_audio, synthesize_speech
+from core.knowledge import add_text, count_items, search as search_knowledge
+from integrations.research import search_web
+from integrations.github_api import configured_repo, list_files, read_file, write_file
 
-st.set_page_config(
-    page_title="JARVIS | Personal AI",
-    page_icon="🤖",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "last_audio_hash" not in st.session_state:
-    st.session_state.last_audio_hash = None
-
+st.set_page_config(page_title="JARVIS | Engineering AI", page_icon="🤖", layout="wide")
 st.markdown("""
 <style>
-.stApp {
-    background: radial-gradient(ellipse at 50% 0%, #142c49 0%, #081321 48%, #050b13 100%);
-    color: #e8f4ff;
-}
-section[data-testid="stSidebar"] {
-    background: #091525;
-    border-right: 1px solid rgba(83,190,255,.16);
-}
-h1, h2, h3 { color: #7bdcff !important; }
-div[data-testid="stChatMessage"] {
-    background: rgba(18, 43, 67, .58);
-    border: 1px solid rgba(92, 190, 255, .14);
-    border-radius: 14px;
-}
-div.stButton > button {
-    border: 1px solid #299fd1;
-    border-radius: 10px;
-    background: #102b43;
-    color: #eaf8ff;
-}
-div.stButton > button:hover {
-    border-color: #7bdcff;
-    background: #174365;
-}
-.jarvis-status {
-    color: #5de0ae;
-    letter-spacing: 2px;
-    font-size: .78rem;
-    font-weight: 600;
-}
-.small-muted { color: #91a9bf; font-size: .88rem; }
+.stApp{background:radial-gradient(ellipse at 50% 0%,#142c49 0%,#081321 50%,#050b13 100%);color:#e8f4ff}
+section[data-testid="stSidebar"]{background:#091525;border-right:1px solid #24506b}
+h1,h2,h3{color:#7bdcff!important}
+div[data-testid="stChatMessage"]{background:rgba(18,43,67,.58);border:1px solid rgba(92,190,255,.14);border-radius:14px}
+div.stButton>button{border:1px solid #299fd1;border-radius:10px;background:#102b43;color:#eaf8ff}
+.jarvis-status{color:#5de0ae;letter-spacing:2px;font-size:.78rem;font-weight:600}
+.muted{color:#91a9bf}
 </style>
 """, unsafe_allow_html=True)
 
+for key, default in {
+    "messages": [], "last_audio_hash": None, "loaded_github_file": "",
+    "github_editor": "", "speak_replies": False,
+}.items():
+    if key not in st.session_state:
+        st.session_state[key] = default
+
 with st.sidebar:
     st.markdown("# 🤖 J.A.R.V.I.S.")
-    st.markdown('<div class="jarvis-status">● SYSTEM INTERFACE READY</div>',
-                unsafe_allow_html=True)
+    st.markdown('<div class="jarvis-status">● ENGINEERING SYSTEM</div>', unsafe_allow_html=True)
+    st.caption("AeroMind · JARVIS development branch")
     st.divider()
-    st.markdown("### SYSTEM MODULES")
-    st.markdown("🟢 Text intelligence")
-    st.markdown("🟢 Cloud API connector")
-    st.markdown("🟡 Voice input")
-    st.markdown("⚪ Persistent memory — planned")
-    st.markdown("⚪ External actions — planned")
-    st.divider()
+    st.metric("Knowledge chunks", count_items())
+    st.metric("Conversation messages", len(st.session_state.messages))
+    st.session_state.speak_replies = st.toggle("Voice response (OpenAI)", value=st.session_state.speak_replies)
     if st.button("Clear conversation", use_container_width=True):
         st.session_state.messages = []
-        st.session_state.last_audio_hash = None
         st.rerun()
-    st.caption("JARVIS development build · v0.1")
+    st.caption("Cloud app · Local CAD control requires a separately installed Windows agent.")
 
-st.markdown(
-    "<h1 style='text-align:center; letter-spacing:8px;'>J.A.R.V.I.S.</h1>",
-    unsafe_allow_html=True,
+st.markdown("<h1 style='text-align:center;letter-spacing:7px'>J.A.R.V.I.S.</h1>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center;color:#91b9d6'>JUST A RATHER VERY INTELLIGENT SYSTEM</p>", unsafe_allow_html=True)
+st.markdown('<p class="jarvis-status" style="text-align:center">● MULTI-MODULE INTERFACE</p>', unsafe_allow_html=True)
+
+chat_tab, knowledge_tab, research_tab, github_tab, system_tab = st.tabs(
+    ["◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "⚙ System"]
 )
-st.markdown(
-    "<p style='text-align:center;color:#91b9d6;'>"
-    "JUST A RATHER VERY INTELLIGENT SYSTEM</p>",
-    unsafe_allow_html=True,
-)
-st.markdown(
-    '<p class="jarvis-status" style="text-align:center;">'
-    "● ONLINE INTERFACE · AWAITING INPUT</p>",
-    unsafe_allow_html=True,
-)
-st.divider()
 
-overview, status = st.columns([2, 1])
-with overview:
-    st.subheader("Command interface")
-    st.caption("Type a message or record a voice command.")
-with status:
-    st.metric("Conversation turns", len(st.session_state.messages) // 2)
-    st.caption("Session history only — persistent memory is not enabled yet.")
-
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-
-def submit_message(prompt):
+def respond(prompt):
     st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
-    with st.chat_message("assistant"):
-        with st.spinner("JARVIS is processing your request..."):
-            try:
-                answer = ask_jarvis(st.session_state.messages)
+    with st.spinner("JARVIS is thinking and checking relevant knowledge..."):
+        try:
+            answer = ask_jarvis(st.session_state.messages)
+            st.session_state.messages.append({"role": "assistant", "content": answer})
+            return answer
+        except Exception as exc:
+            st.session_state.messages.pop()
+            st.error(f"Request failed: {exc}")
+            return None
+
+with chat_tab:
+    left, right = st.columns([3, 1])
+    with left:
+        st.subheader("Command interface")
+        st.caption("Ask questions, plan engineering work, or issue a tool-assisted request.")
+    with right:
+        st.metric("Turns", len(st.session_state.messages) // 2)
+        st.caption(st.session_state.get("last_provider", "Provider not selected yet"))
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+    prompt = st.chat_input("How may I assist you?")
+    if prompt:
+        with st.chat_message("user"):
+            st.markdown(prompt)
+        answer = respond(prompt)
+        if answer:
+            with st.chat_message("assistant"):
                 st.markdown(answer)
-                st.session_state.messages.append(
-                    {"role": "assistant", "content": answer}
-                )
-            except Exception as exc:
-                st.error(f"JARVIS could not complete the request: {exc}")
-                st.session_state.messages.pop()
-
-prompt = st.chat_input("How may I assist you, Sir?")
-if prompt:
-    submit_message(prompt)
-
-st.divider()
-st.subheader("🎙️ Voice command")
-st.caption("Record a short command. Your audio is sent to the configured transcription API.")
-audio = st.audio_input("Record your voice")
-
-if audio is not None:
-    import hashlib
-    audio_bytes = audio.getvalue()
-    audio_hash = hashlib.sha256(audio_bytes).hexdigest()
-    if audio_hash != st.session_state.last_audio_hash:
-        st.session_state.last_audio_hash = audio_hash
-        with st.spinner("Transcribing your command..."):
+            if st.session_state.speak_replies:
+                try:
+                    st.audio(synthesize_speech(answer), format="audio/mp3")
+                except Exception as exc:
+                    st.warning(f"Voice output unavailable: {exc}")
+    st.divider()
+    st.subheader("Voice command")
+    audio = st.audio_input("Record a command")
+    if audio is not None:
+        raw = audio.getvalue()
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != st.session_state.last_audio_hash:
+            st.session_state.last_audio_hash = digest
             try:
-                spoken_text = transcribe_audio(audio_bytes, "voice_command.wav")
-                st.success(f"Recognized: {spoken_text}")
-                if spoken_text.strip():
-                    submit_message(spoken_text.strip())
+                spoken = transcribe_audio(raw)
+                st.success(f"Recognized: {spoken}")
+                if spoken.strip():
+                    answer = respond(spoken.strip())
+                    if answer:
+                        with st.chat_message("assistant"):
+                            st.markdown(answer)
+                        if st.session_state.speak_replies:
+                            st.audio(synthesize_speech(answer), format="audio/mp3")
             except Exception as exc:
-                st.error(f"Voice input failed: {exc}")
+                st.error(f"Voice processing failed: {exc}")
 
-st.divider()
-st.markdown(
-    '<p class="small-muted" style="text-align:center;">'
-    "JARVIS v0.1 · Cloud-hosted assistant · Built with Python and Streamlit"
-    "</p>",
-    unsafe_allow_html=True,
-)
+with knowledge_tab:
+    st.subheader("Learning vault")
+    st.write("Upload notes, manuals, research papers, and project documents. JARVIS retrieves relevant passages while answering.")
+    uploads = st.file_uploader("Add knowledge files", type=["txt","md","pdf","docx","csv"], accept_multiple_files=True)
+    if st.button("Index uploaded files", disabled=not uploads):
+        total = 0
+        for file in uploads:
+            data = file.getvalue()
+            text = ""
+            try:
+                if file.name.lower().endswith(".pdf"):
+                    from pypdf import PdfReader
+                    reader = PdfReader(io.BytesIO(data))
+                    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+                elif file.name.lower().endswith(".docx"):
+                    from docx import Document
+                    doc = Document(io.BytesIO(data))
+                    text = "\n".join(p.text for p in doc.paragraphs)
+                else:
+                    text = data.decode("utf-8", errors="replace")
+                total += add_text(file.name, file.name, text)
+            except Exception as exc:
+                st.error(f"{file.name}: {exc}")
+        st.success(f"Indexed {total} searchable text chunks.")
+    query = st.text_input("Search your saved references")
+    if query:
+        for item in search_knowledge(query, limit=8):
+            with st.expander(f"{item['title']} · {item['source']}"):
+                st.write(item["content"])
+    st.caption("This is retrieval-based memory (RAG), not automatic model-weight training. Cloud disk persistence is not guaranteed.")
+
+with research_tab:
+    st.subheader("Web research")
+    st.write("Search public web sources and save useful results into your knowledge vault.")
+    q = st.text_input("Research query", placeholder="e.g. SolidWorks API create sketch extrude")
+    if st.button("Search web", disabled=not q.strip()):
+        try:
+            results = search_web(q.strip(), limit=7)
+            st.session_state["research_results"] = results
+        except Exception as exc:
+            st.error(str(exc))
+    for i, item in enumerate(st.session_state.get("research_results", [])):
+        with st.container(border=True):
+            st.markdown(f"**{item['title']}**")
+            st.write(item["snippet"])
+            st.link_button("Open source", item["url"]) if item["url"].startswith("http") else None
+            if st.button("Save to Learning Vault", key=f"save_research_{i}"):
+                add_text(item["title"], item["url"], item["title"] + "\n" + item["snippet"])
+                st.success("Saved source summary.")
+
+with github_tab:
+    st.subheader("GitHub workspace")
+    repo = configured_repo()
+    branch = ""
+    try:
+        branch = st.secrets.get("GITHUB_BRANCH", "jarvis-development")
+    except Exception:
+        branch = "jarvis-development"
+    if not repo:
+        st.info("Configure GITHUB_TOKEN and GITHUB_REPO in Streamlit Secrets to connect a repository.")
+    else:
+        st.caption(f"Connected target: {repo} · branch: {branch}")
+        if st.button("Load repository file tree"):
+            try:
+                st.session_state["github_files"] = list_files(repo, branch)
+            except Exception as exc:
+                st.error(f"GitHub error: {exc}")
+        files = st.session_state.get("github_files", [])
+        if files:
+            paths = [f["path"] for f in files]
+            selected = st.selectbox("Repository file", paths)
+            if st.button("Read selected file"):
+                try:
+                    st.session_state.github_editor = read_file(repo, selected, branch)
+                    st.session_state.loaded_github_file = selected
+                except Exception as exc:
+                    st.error(str(exc))
+            if st.session_state.loaded_github_file:
+                st.caption(f"Editing: {st.session_state.loaded_github_file}")
+                edited = st.text_area("File content", value=st.session_state.github_editor, height=360, key="github_edit_area")
+                confirm = st.checkbox(f"I approve committing this edit to {branch}.")
+                if st.button("Commit file update", disabled=not confirm):
+                    try:
+                        result = write_file(repo, st.session_state.loaded_github_file, edited, branch, "JARVIS: update repository file")
+                        st.success(f"Committed successfully: {result.get('commit',{}).get('html_url','GitHub commit created')}")
+                        st.session_state.github_editor = edited
+                    except Exception as exc:
+                        st.error(f"Commit failed: {exc}")
+        st.warning("Use a fine-grained GitHub token restricted to this repository. This panel commits only to the configured development branch; never point it at main for experiments.")
+
+with system_tab:
+    st.subheader("System status and setup")
+    st.write("**Configured AI providers**")
+    try:
+        from core.provider_router import configured_providers
+        providers = configured_providers()
+        for p in providers:
+            st.write(f"🟢 {p.name} · {p.model} · {len(p.keys)} key(s)")
+        if not providers:
+            st.warning("No AI provider keys detected.")
+    except Exception as exc:
+        st.error(str(exc))
+    st.write("**Optional integrations**")
+    st.write("• Google Programmable Search: GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX")
+    st.write("• GitHub: GITHUB_TOKEN + GITHUB_REPO + GITHUB_BRANCH")
+    st.write("• SolidWorks: Windows local agent is a separate deployment milestone.")
+    st.write("**Security:** keys belong in Streamlit Secrets, never in Git commits or chat messages.")
