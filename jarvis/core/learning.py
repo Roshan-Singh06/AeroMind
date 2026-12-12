@@ -33,6 +33,9 @@ def _db():
     conn.execute("""CREATE TABLE IF NOT EXISTS feedback_memory (
         feedback_id INTEGER NOT NULL, entity_type TEXT NOT NULL,
         entity_id INTEGER NOT NULL, PRIMARY KEY(feedback_id,entity_type,entity_id))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS memory_archive_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, memory_id INTEGER NOT NULL,
+        reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS project_assignments (
         entity_type TEXT NOT NULL, entity_id INTEGER NOT NULL, project TEXT NOT NULL,
         PRIMARY KEY(entity_type, entity_id))""")
@@ -143,6 +146,29 @@ def review_memory(memory_id, approve, reviewer_note=""):
             db.execute("INSERT OR REPLACE INTO project_memory_fts(rowid,category,content,project) VALUES(?,?,?,?)",
                        (memory_id, row["category"], row["content"], project["project"] if project else "general"))
         return status
+
+
+def approved_memories(limit=100):
+    with _db() as db:
+        return [dict(r) for r in db.execute(
+            "SELECT m.id,m.category,m.content,COALESCE(p.project,'general') AS project "
+            "FROM memories m LEFT JOIN project_assignments p ON p.entity_type='memory' AND p.entity_id=m.id "
+            "WHERE m.status='approved' ORDER BY m.id DESC LIMIT ?", (limit,)).fetchall()]
+
+
+def archive_memory(memory_id, reason):
+    """Archive (never hard-delete) an approved memory after explicit human review."""
+    if not reason.strip():
+        raise ValueError("A reason is required to archive a memory.")
+    with _db() as db:
+        row = db.execute("SELECT status FROM memories WHERE id=?", (int(memory_id),)).fetchone()
+        if row is None or row["status"] != "approved":
+            raise ValueError("Only an approved memory can be archived.")
+        db.execute("UPDATE memories SET status='archived' WHERE id=?", (int(memory_id),))
+        db.execute("DELETE FROM project_memory_fts WHERE rowid=?", (int(memory_id),))
+        db.execute("INSERT INTO memory_archive_log(memory_id,reason,created_at) VALUES(?,?,?)",
+                   (int(memory_id), reason[:1000], _now()))
+    return "archived"
 
 
 def add_evidence(title, content, source_urls, source_type="web", project="general"):
