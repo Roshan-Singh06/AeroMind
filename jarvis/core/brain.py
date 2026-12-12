@@ -41,6 +41,10 @@ def ask_jarvis(messages):
     project = st.session_state.get("jarvis_project", "general")
     evidence = search_verified(recent_user, limit=5, project=project) if recent_user else []
     memories = search_memories(recent_user, limit=4, project=project) if recent_user else []
+    st.session_state["last_retrieved_knowledge"] = (
+        [{"entity_type": "evidence", "id": item["id"]} for item in evidence] +
+        [{"entity_type": "memory", "id": item["id"]} for item in memories]
+    )
     instructions = SYSTEM_PROMPT + f"\n\nACTIVE PROJECT SPACE: {project}. Prefer project-specific context plus general knowledge; do not mix unrelated project assumptions."
     if evidence:
         context = "\n\n".join(
