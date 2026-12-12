@@ -1,5 +1,6 @@
 import hashlib
 import io
+import re
 import requests
 import streamlit as st
 from core.brain import ask_jarvis, transcribe_audio, synthesize_speech
@@ -37,7 +38,15 @@ with st.sidebar:
     project_options = list(dict.fromkeys(["general", "aeromind", "flow morph", "airfoil research", "cad", "solidworks", "other"] + project_names()))
     selected_project = st.selectbox("Active project space", project_options, index=project_options.index(st.session_state.jarvis_project) if st.session_state.jarvis_project in project_options else 0, key="project_select", help="Project-specific approved knowledge is retrieved alongside general knowledge.")
     custom_project = st.text_input("Or create/use a project space", placeholder="e.g. hydraulic press")
-    st.session_state.jarvis_project = (custom_project.strip().lower() if custom_project.strip() else selected_project)
+    if custom_project.strip():
+        candidate_project = custom_project.strip().lower()
+        if re.fullmatch(r"[a-z0-9][a-z0-9 _-]{0,39}", candidate_project):
+            st.session_state.jarvis_project = candidate_project
+        else:
+            st.warning("Project names must start with a letter or number and use only letters, numbers, spaces, _ or - (max 40 characters).")
+            st.session_state.jarvis_project = selected_project
+    else:
+        st.session_state.jarvis_project = selected_project
     st.divider()
     st.metric("Knowledge chunks", count_items())
     learning_status = learning_stats()
