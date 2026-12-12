@@ -84,15 +84,15 @@ with chat_tab:
                 question = st.session_state.messages[message_index - 1].get("content", "")
                 c1, c2 = st.columns(2)
                 if c1.button("Useful — learn candidate", key=f"feedback_good_{message_index}"):
-                    record_feedback(question, message["content"], "positive")
+                    record_feedback(question, message["content"], "positive", retrieved_items=st.session_state.get("last_retrieved_knowledge", []))
                     add_candidate_memory("interaction", "Question: " + question + "\nHelpful response: " + message["content"], project=st.session_state.jarvis_project)
                     st.success("Saved as a candidate. Approve it in the Learning Vault before JARVIS uses it.")
                 if c2.button("Needs correction", key=f"feedback_bad_{message_index}"):
-                    record_feedback(question, message["content"], "negative")
+                    record_feedback(question, message["content"], "negative", retrieved_items=st.session_state.get("last_retrieved_knowledge", []))
                     st.info("Feedback recorded. Add the correction below.")
                 correction = st.text_input("What should JARVIS correct or remember?", key=f"correction_{message_index}")
                 if st.button("Submit correction for review", key=f"submit_correction_{message_index}", disabled=not correction.strip()):
-                    record_feedback(question, message["content"], "correction", correction)
+                    record_feedback(question, message["content"], "correction", correction, st.session_state.get("last_retrieved_knowledge", []))
                     add_candidate_memory("correction", "Question: " + question + "\nCorrection from user: " + correction, project=st.session_state.jarvis_project)
                     st.success("Correction saved as a candidate. Approve it in the Learning Vault to use it in future answers.")
     prompt = st.chat_input("How may I assist you?")
@@ -161,6 +161,10 @@ with knowledge_tab:
         with st.expander("Pending: " + item["title"] + " · " + item["source_type"]):
             st.write(item["content"][:3500])
             st.caption("Source reference(s): " + item["source_urls"])
+            if st.button("Assign to active project: " + st.session_state.jarvis_project, key="assign_evidence_" + str(item["id"])):
+                assign_project("evidence", item["id"], st.session_state.jarvis_project)
+                st.success("Project assignment saved.")
+                st.rerun()
             note = st.text_input("Verification note", key="evidence_note_" + str(item["id"]))
             c1, c2 = st.columns(2)
             if c1.button("Approve as verified", key="approve_evidence_" + str(item["id"])):
@@ -178,6 +182,10 @@ with knowledge_tab:
     for item in pending_memories():
         with st.expander("Candidate: " + item["category"] + " · #" + str(item["id"])):
             st.write(item["content"][:2500])
+            if st.button("Assign to active project: " + st.session_state.jarvis_project, key="assign_memory_" + str(item["id"])):
+                assign_project("memory", item["id"], st.session_state.jarvis_project)
+                st.success("Project assignment saved.")
+                st.rerun()
             c1, c2 = st.columns(2)
             if c1.button("Approve memory", key="approve_memory_" + str(item["id"])):
                 review_memory(item["id"], True)
