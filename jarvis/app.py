@@ -32,7 +32,7 @@ for key, default in {
         st.session_state[key] = default
 
 with st.sidebar:
-    st.markdown("# 🤖 J.A.R.V.I.S.")
+    st.markdown("# 🤖 L.E.A.")
     st.markdown('<div class="lea-status">● ENGINEERING SYSTEM</div>', unsafe_allow_html=True)
     st.caption("LEA · LEA development branch")
     project_options = list(dict.fromkeys(["general", "lea", "flow morph", "airfoil research", "cad", "solidworks", "other"] + project_names()))
@@ -60,8 +60,8 @@ with st.sidebar:
         st.rerun()
     st.caption("Cloud app · Local CAD control requires a separately installed Windows agent.")
 
-st.markdown("<h1 style='text-align:center;letter-spacing:7px'>J.A.R.V.I.S.</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center;color:#91b9d6'>JUST A RATHER VERY INTELLIGENT SYSTEM</p>", unsafe_allow_html=True)
+st.markdown("<h1 style='text-align:center;letter-spacing:7px'>L.E.A.</h1>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center;color:#91b9d6'>LEARNING & ENGINEERING ASSISTANT</p>", unsafe_allow_html=True)
 st.markdown('<p class="lea-status" style="text-align:center">● MULTI-MODULE INTERFACE</p>', unsafe_allow_html=True)
 
 chat_tab, knowledge_tab, research_tab, github_tab, cad_tab, reflection_tab, system_tab = st.tabs(
