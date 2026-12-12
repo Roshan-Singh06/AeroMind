@@ -216,26 +216,26 @@ with knowledge_tab:
     st.caption("This is evidence-grounded retrieval and curated memory, not automatic model-weight training. Streamlit Cloud disk may be ephemeral; configure persistent storage before depending on long-term retention.")
 
 with research_tab:
-    st.subheader("Google Search-grounded research")
-    st.write("Gemini searches the public web, synthesizes findings and returns source links. Results are not automatically trusted; save them for human review.")
+    st.subheader("L.E.A. Web Research")
+    st.write("Search the web, synthesize available evidence, inspect original sources, and send useful material to the Learning Vault for review.")
     q = st.text_area("Research question", placeholder="e.g. Compare NACA 0012 and NACA 2412 using peer-reviewed aerodynamic studies.", height=90)
-    if st.button("Run grounded research", type="primary", disabled=not q.strip()):
+    if st.button("Research the web", type="primary", disabled=not q.strip()):
         try:
-            with st.spinner("Searching the web and preparing a source-grounded synthesis..."):
-                st.session_state["grounded_research_result"] = grounded_search(q.strip(), limit=10)
+            with st.spinner("Searching the web and preparing the research synthesis..."):
+                st.session_state["grounded_research_result"] = research_web(q.strip(), limit=10)
             st.session_state["grounded_research_query"] = q.strip()
         except Exception as exc:
             st.error(str(exc))
     result = st.session_state.get("grounded_research_result")
     if result:
-        st.caption(result.get("provider", "Google Search grounding"))
+        st.caption(result.get("provider", "Web research"))
         if result.get("grounded"):
-            st.success(f"Grounding returned {len(result['sources'])} source link(s).")
+            st.success("Gemini returned Google Search grounding metadata and source links.")
         else:
-            st.warning("No grounding URLs were returned. Treat this answer as ungrounded.")
+            st.info("Free web retrieval mode: the synthesis is based on search-result snippets, not full-text verification.")
         st.markdown("### Research synthesis")
         st.markdown(result["answer"])
-        st.markdown("### Sources returned by Google Search")
+        st.markdown("### Sources")
         for index, source in enumerate(result.get("sources", []), start=1):
             st.markdown(f"{index}. [{source['title']}]({source['url']})")
         if result.get("search_suggestions_html"):
@@ -244,15 +244,28 @@ with research_tab:
         if st.button("Save synthesis and source links to Learning Vault"):
             urls = [source["url"] for source in result.get("sources", [])]
             add_evidence(
-                "Google-grounded research: " + st.session_state.get("grounded_research_query", "Research"),
-                result["answer"] + "\n\nSource links:\n" + "\n".join(urls),
+                "Web research: " + st.session_state.get("grounded_research_query", "Research"),
+                result["answer"] + "\\n\\nSource links:\\n" + "\\n".join(urls),
                 urls,
-                "google_search_grounding",
+                result.get("mode", "web_research"),
                 project=st.session_state.lea_project,
             )
-            st.success("Saved as pending evidence. Inspect original sources before approving.")
-    st.caption("Grounding usage, rate limits and charges depend on Google's current API terms.")
+            st.success("Saved as pending evidence. Inspect the original sources before approving.")
 
+    cse_id = google_cse_id()
+    if cse_id:
+        st.divider()
+        st.markdown("### Your Google Programmable Search Engine")
+        st.caption("This is your configured Google search engine. It searches the sites and web scope you selected in its control panel.")
+        st.components.v1.html(
+            f'<script async src="https://cse.google.com/cse.js?cx={cse_id}"></script><div class="gcse-search"></div>',
+            height=650,
+            scrolling=True,
+        )
+    else:
+        st.caption("To embed your Google search engine here, add GOOGLE_CSE_CX to Streamlit Secrets. No Custom Search JSON API key is needed for the embedded search box.")
+    st.caption("Free mode is the default. Paid Gemini Google Search grounding is disabled unless ENABLE_GEMINI_SEARCH_GROUNDING is explicitly set to true.")
+    
 with github_tab:
     st.subheader("GitHub workspace")
     repo = configured_repo()
@@ -452,6 +465,8 @@ with reflection_tab:
 with system_tab:
     st.subheader("System status and setup")
     st.write("**Configured AI providers**")
+    st.write("**Gemini API key for AI synthesis:** " + ("Configured" if google_search_configured() else "Missing"))
+    st.write("**Google Search Engine ID:** " + ("Configured" if google_cse_id() else "Missing GOOGLE_CSE_CX"))
     st.write("**Google Search grounding:** " + ("Configured" if google_search_configured() else "Missing Gemini API key"))
     try:
         from core.provider_router import configured_providers
