@@ -7,8 +7,10 @@ JARVIS is an extensible Streamlit assistant intended to become an engineering-fo
 - Streamlit command dashboard with text chat, voice transcription, and optional speech output.
 - Multi-provider, OpenAI-compatible model routing with key rotation and provider fallback (OpenAI, Gemini, Groq, OpenRouter).
 - Optional Google Programmable Search Engine integration; optional DuckDuckGo search fallback.
-- SQLite full-text knowledge vault for uploaded TXT, Markdown, PDF, DOCX, and CSV references.
-- Retrieval-augmented answers using relevant knowledge-vault passages.
+- Evidence-aware learning ledger for uploaded TXT, Markdown, PDF, DOCX, CSV and web research sources.
+- Human-reviewed verification queue: only explicitly approved evidence enters factual retrieval; pending and rejected claims remain excluded.
+- Long-term user-memory candidates generated from feedback, with explicit approval/rejection before future retrieval.
+- Critical-thinking behavior: checks assumptions, units, constraints, alternatives, uncertainty and conflicting sources.
 - GitHub repository browser, branch creation, file commits, and draft pull requests through a fine-grained personal access token.
 - Modular integration layout for future local CAD and desktop automation.
 
@@ -58,7 +60,7 @@ A Windows-side SolidWorks COM/API agent now exists under `jarvis/cad_agent`. The
 
 ## Learning and memory
 
-The knowledge vault chunks and indexes uploaded documents for retrieval. This is retrieval-augmented generation (RAG), not automatic model-weight training. It can learn from corrections only when those examples are explicitly saved. Streamlit Cloud's local filesystem may be ephemeral; use a persistent database or object store before relying on long-term memory.
+JARVIS uses an evidence-aware learning ledger. Uploaded files and web snippets enter a pending queue; a human must inspect the underlying source and explicitly approve them before they become retrievable evidence. Feedback creates memory candidates, not facts; personal context is used only after explicit approval. This improves context over time without changing the underlying model weights. It is continual memory refinement, not autonomous model retraining. Streamlit Cloud local storage may be ephemeral; configure a persistent database or object store before relying on long-term memory. For important technical claims, verify primary documentation or standards and corroborate independently. The UI review is a human trust decision, not mathematical proof that a source is true.
 
 ## Safety and limitations
 
