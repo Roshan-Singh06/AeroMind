@@ -34,8 +34,10 @@ with st.sidebar:
     st.markdown("# 🤖 J.A.R.V.I.S.")
     st.markdown('<div class="jarvis-status">● ENGINEERING SYSTEM</div>', unsafe_allow_html=True)
     st.caption("AeroMind · JARVIS development branch")
-    project_options = ["general", "aeromind", "flow morph", "airfoil research", "cad", "solidworks", "other"]
-    st.session_state.jarvis_project = st.selectbox("Active project space", project_options, index=project_options.index(st.session_state.jarvis_project) if st.session_state.jarvis_project in project_options else 0, help="Project-specific approved knowledge is retrieved alongside general knowledge.")
+    project_options = list(dict.fromkeys(["general", "aeromind", "flow morph", "airfoil research", "cad", "solidworks", "other"] + project_names()))
+    selected_project = st.selectbox("Active project space", project_options, index=project_options.index(st.session_state.jarvis_project) if st.session_state.jarvis_project in project_options else 0, key="project_select", help="Project-specific approved knowledge is retrieved alongside general knowledge.")
+    custom_project = st.text_input("Or create/use a project space", placeholder="e.g. hydraulic press")
+    st.session_state.jarvis_project = (custom_project.strip().lower() if custom_project.strip() else selected_project)
     st.divider()
     st.metric("Knowledge chunks", count_items())
     learning_status = learning_stats()
@@ -88,7 +90,7 @@ with chat_tab:
                     add_candidate_memory("interaction", "Question: " + question + "\nHelpful response: " + message["content"], project=st.session_state.jarvis_project)
                     st.success("Saved as a candidate. Approve it in the Learning Vault before JARVIS uses it.")
                 if c2.button("Needs correction", key=f"feedback_bad_{message_index}"):
-                    record_feedback(question, message["content"], "negative", retrieved_items=st.session_state.get("last_retrieved_knowledge", []))
+                    record_feedback(question, message["content"], "negative", retrieved_items=message.get("retrieved_items", []))
                     st.info("Feedback recorded. Add the correction below.")
                 correction = st.text_input("What should JARVIS correct or remember?", key=f"correction_{message_index}")
                 if st.button("Submit correction for review", key=f"submit_correction_{message_index}", disabled=not correction.strip()):
