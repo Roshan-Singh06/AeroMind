@@ -121,9 +121,9 @@ with chat_tab:
 
 with knowledge_tab:
     st.subheader("Learning vault")
-    st.write("Upload notes, manuals, research papers, and project documents. JARVIS retrieves relevant passages while answering.")
+    st.write("Evidence is stored as pending until you review it. Only approved evidence and approved memories are supplied to JARVIS as trusted context.")
     uploads = st.file_uploader("Add knowledge files", type=["txt","md","pdf","docx","csv"], accept_multiple_files=True)
-    if st.button("Index uploaded files", disabled=not uploads):
+    if st.button("Add files to verification queue", disabled=not uploads):
         total = 0
         for file in uploads:
             data = file.getvalue()
@@ -139,16 +139,52 @@ with knowledge_tab:
                     text = "\n".join(p.text for p in doc.paragraphs)
                 else:
                     text = data.decode("utf-8", errors="replace")
-                total += add_text(file.name, file.name, text)
+                add_evidence(file.name, text, ["uploaded:" + file.name], "user_upload")
+                total += 1
             except Exception as exc:
                 st.error(f"{file.name}: {exc}")
-        st.success(f"Indexed {total} searchable text chunks.")
-    query = st.text_input("Search your saved references")
+        st.success(f"Added {total} documents to the pending evidence queue. Approve each item below before JARVIS can retrieve it.")
+    st.divider()
+    st.subheader("Evidence review queue")
+    st.caption("Check the source itself, its date and publisher, and whether it supports the claim. Corroborate important engineering claims with an independent source or primary standard.")
+    for item in pending_evidence():
+        with st.expander("Pending: " + item["title"] + " · " + item["source_type"]):
+            st.write(item["content"][:3500])
+            st.caption("Source reference(s): " + item["source_urls"])
+            note = st.text_input("Verification note", key="evidence_note_" + str(item["id"]))
+            c1, c2 = st.columns(2)
+            if c1.button("Approve as verified", key="approve_evidence_" + str(item["id"])):
+                review_evidence(item["id"], True, note)
+                st.success("Approved. This evidence can now be retrieved.")
+                st.rerun()
+            if c2.button("Reject", key="reject_evidence_" + str(item["id"])):
+                review_evidence(item["id"], False, note)
+                st.warning("Rejected.")
+                st.rerun()
+
+    st.divider()
+    st.subheader("Memory candidates")
+    st.caption("Feedback does not automatically become a fact. Review and approve personal preferences, project context, and corrections deliberately.")
+    for item in pending_memories():
+        with st.expander("Candidate: " + item["category"] + " · #" + str(item["id"])):
+            st.write(item["content"][:2500])
+            c1, c2 = st.columns(2)
+            if c1.button("Approve memory", key="approve_memory_" + str(item["id"])):
+                review_memory(item["id"], True)
+                st.success("Memory approved.")
+                st.rerun()
+            if c2.button("Reject memory", key="reject_memory_" + str(item["id"])):
+                review_memory(item["id"], False)
+                st.warning("Memory rejected.")
+                st.rerun()
+
+    query = st.text_input("Search verified references")
     if query:
-        for item in search_knowledge(query, limit=8):
-            with st.expander(f"{item['title']} · {item['source']}"):
+        for item in search_verified(query, limit=8):
+            with st.expander(item["title"]):
                 st.write(item["content"])
-    st.caption("This is retrieval-based memory (RAG), not automatic model-weight training. Cloud disk persistence is not guaranteed.")
+                st.caption("Sources: " + item["source_urls"])
+    st.caption("This is evidence-grounded retrieval and curated memory, not automatic model-weight training. Streamlit Cloud disk may be ephemeral; configure persistent storage before depending on long-term retention.")
 
 with research_tab:
     st.subheader("Web research")
