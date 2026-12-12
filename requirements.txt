@@ -11,3 +11,4 @@ openai>=1.60
 pypdf
 python-docx
 ddgs
+google-genai>=1.0.0
