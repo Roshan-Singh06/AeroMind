@@ -1,14 +1,14 @@
-name: JARVIS syntax check
+name: LEA syntax check
 
 on:
   push:
-    branches: [jarvis-development]
+    branches: [lea-development]
     paths:
-      - "jarvis/**"
+      - "lea/**"
       - "requirements.txt"
-      - ".github/workflows/jarvis-check.yml"
+      - ".github/workflows/lea-check.yml"
   pull_request:
-    branches: [jarvis-development]
+    branches: [lea-development]
 
 jobs:
   compile:
@@ -19,8 +19,8 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile Python modules
-        run: python -m compileall -q jarvis
-      - name: Run JARVIS unit tests
+        run: python -m compileall -q lea
+      - name: Run LEA unit tests
         run: |
-          cd jarvis
+          cd lea
           python -m unittest discover -s tests -v
