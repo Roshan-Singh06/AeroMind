@@ -202,8 +202,8 @@ with research_tab:
             st.write(item["snippet"])
             st.link_button("Open source", item["url"]) if item["url"].startswith("http") else None
             if st.button("Save to Learning Vault", key=f"save_research_{i}"):
-                add_text(item["title"], item["url"], item["title"] + "\n" + item["snippet"])
-                st.success("Saved source summary.")
+                add_evidence(item["title"], item["snippet"], [item["url"]], "web_search")
+                st.success("Added to the pending verification queue. Open and check the source before approving it.")
 
 with github_tab:
     st.subheader("GitHub workspace")
@@ -323,4 +323,6 @@ with system_tab:
     st.write("• Google Programmable Search: GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX")
     st.write("• GitHub: GITHUB_TOKEN + GITHUB_REPO + GITHUB_BRANCH")
     st.write("• SolidWorks: Windows local agent prototype is in jarvis/cad_agent; rectangular extrusion only.")
+    st.write("**Learning policy:** JARVIS retrieves only human-approved evidence and approved personal memories. Feedback becomes a candidate, not an automatic truth.")
+    st.write("**Critical-thinking mode:** checks assumptions, units, constraints, counterexamples, uncertainty, and alternatives.")
     st.write("**Security:** keys belong in Streamlit Secrets, never in Git commits or chat messages.")
