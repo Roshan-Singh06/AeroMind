@@ -12,6 +12,12 @@ JARVIS is an extensible Streamlit assistant intended to become an engineering-fo
 - Long-term user-memory candidates generated from feedback, with explicit approval/rejection before future retrieval.
 - Critical-thinking behavior: checks assumptions, units, constraints, alternatives, uncertainty and conflicting sources; optional second-pass critique for engineering answers.
 - Explicit user corrections and answer feedback are recorded as reviewable memory candidates.
+- Reflection Engine: summarizes recurring correction topics, compares positive vs corrective feedback, links answer ratings to the exact retrieved memories, and tracks retrieval/feedback signals for memory usefulness.
+- Knowledge audits: surfaces possible duplicate or contradictory memories and ageing evidence for human review; it never assumes similarity proves truth or age proves a source is false.
+- Human-controlled memory archiving: approved memories can be archived with a reason and audit record; they are not hard-deleted automatically.
+- Project knowledge spaces: separate approved retrieval for AeroMind, Flow Morph, airfoil research, CAD, and custom project spaces, while retaining general knowledge.
+- Engineering calculation workbench: evaluates restricted arithmetic expressions and cross-checks supported calculations using Python floats and Decimal arithmetic. It does not perform dimensional analysis or certify designs.
+- Automated unit tests cover safe calculation, rejection of arbitrary code, project-scoped retrieval, and feedback-to-memory utility tracking.
 - GitHub repository browser, branch creation, file commits, and draft pull requests through a fine-grained personal access token.
 - Modular integration layout for future local CAD and desktop automation.
 
@@ -62,6 +68,16 @@ A Windows-side SolidWorks COM/API agent now exists under `jarvis/cad_agent`. The
 ## Learning and memory
 
 JARVIS uses an evidence-aware learning ledger. Uploaded files and web snippets enter a pending queue; a human must inspect the underlying source and explicitly approve them before they become retrievable evidence. Feedback and corrections create memory candidates, not facts; personal context is used only after explicit approval. Engineering questions can run a second model review pass to critique the first draft for mistakes, missing assumptions, and unsupported claims. This improves context over time without changing the underlying model weights. It is continual memory refinement, not autonomous model retraining. Streamlit Cloud local storage may be ephemeral; configure a persistent database or object store before relying on long-term memory. For important technical claims, verify primary documentation or standards and corroborate independently. The UI review is a human trust decision, not mathematical proof that a source is true.
+
+## Reflection Engine and engineering workbench
+
+Open the **Reflection** tab and run an audit to review feedback patterns, memory retrieval counts, linked positive/corrective ratings, possible duplicate/contradictory memories, and old evidence records. The similarity and contradiction checks are heuristic candidate generators—not semantic proof. An old evidence record is flagged for source-date review; it is not automatically invalidated. Archiving requires selecting an approved memory, entering a reason, and confirming the action. The SQLite record and archive audit remain stored.
+
+Select an active project in the sidebar or enter a custom project name. New uploads, research snippets, and feedback-derived memory candidates are tagged to that project. Retrieval combines the selected project with general knowledge; it does not mix unrelated project spaces. Existing records without a project assignment remain in general until manually assigned.
+
+The calculation workbench accepts arithmetic expressions and selected math functions only; it does not execute arbitrary Python. Decimal cross-checks are available for supported arithmetic. Trigonometric and other transcendental functions do not receive an independent Decimal check. Users must still validate units, dimensions, equations, assumptions, boundary conditions, and safety factors.
+
+GitHub Actions compiles the JARVIS modules and runs the unit tests on pushes to the development branch. A successful CI run is not equivalent to a Streamlit Cloud deployment or SolidWorks integration test.
 
 ## Safety and limitations
 
