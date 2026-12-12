@@ -4,7 +4,7 @@ import streamlit as st
 from openai import OpenAI
 from core.learning import search_verified, search_memories
 from core.provider_router import generate_reply, _as_keys, _secret
-from integrations.research import grounded_search
+from integrations.research import research_web
 
 SYSTEM_PROMPT = """
 You are LEA: a capable, calm, candid engineering partner inspired by a high-end
@@ -55,7 +55,7 @@ def ask_lea(messages):
     )
     if should_search:
         try:
-            web_result = grounded_search(recent_user, limit=8)
+            web_result = research_web(recent_user, limit=8)
             st.session_state["last_web_research_error"] = ""
         except Exception as exc:
             st.session_state["last_web_research_error"] = str(exc)
