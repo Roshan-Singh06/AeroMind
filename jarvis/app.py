@@ -1,5 +1,6 @@
 import hashlib
 import io
+import requests
 import streamlit as st
 from core.brain import ask_jarvis, transcribe_audio, synthesize_speech
 from core.knowledge import add_text, count_items, search as search_knowledge
@@ -43,8 +44,8 @@ st.markdown("<h1 style='text-align:center;letter-spacing:7px'>J.A.R.V.I.S.</h1>"
 st.markdown("<p style='text-align:center;color:#91b9d6'>JUST A RATHER VERY INTELLIGENT SYSTEM</p>", unsafe_allow_html=True)
 st.markdown('<p class="jarvis-status" style="text-align:center">● MULTI-MODULE INTERFACE</p>', unsafe_allow_html=True)
 
-chat_tab, knowledge_tab, research_tab, github_tab, system_tab = st.tabs(
-    ["◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "⚙ System"]
+chat_tab, knowledge_tab, research_tab, github_tab, cad_tab, system_tab = st.tabs(
+    ["◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "▧ SolidWorks", "⚙ System"]
 )
 
 def respond(prompt):
@@ -178,12 +179,13 @@ with github_tab:
             if st.button("Read selected file"):
                 try:
                     st.session_state.github_editor = read_file(repo, selected, branch)
+                    st.session_state["github_edit_area"] = st.session_state.github_editor
                     st.session_state.loaded_github_file = selected
                 except Exception as exc:
                     st.error(str(exc))
             if st.session_state.loaded_github_file:
                 st.caption(f"Editing: {st.session_state.loaded_github_file}")
-                edited = st.text_area("File content", value=st.session_state.github_editor, height=360, key="github_edit_area")
+                edited = st.text_area("File content", height=360, key="github_edit_area")
                 confirm = st.checkbox(f"I approve committing this edit to {branch}.")
                 if st.button("Commit file update", disabled=not confirm):
                     try:
@@ -193,6 +195,45 @@ with github_tab:
                     except Exception as exc:
                         st.error(f"Commit failed: {exc}")
         st.warning("Use a fine-grained GitHub token restricted to this repository. This panel commits only to the configured development branch; never point it at main for experiments.")
+
+with cad_tab:
+    st.subheader("SolidWorks automation bridge")
+    st.write("Create a basic parametric part in the SolidWorks session running on your Windows PC.")
+    st.warning("The local agent is a first working prototype for rectangular sketch + extrusion only. It is not yet a full CAD copilot for arbitrary parts, assemblies, drawings, or simulations.")
+    st.markdown("**Deployment rule:** Streamlit Cloud cannot see your PC's localhost. For direct local control, run this Streamlit app on the same Windows PC as SolidWorks. Remote cloud access needs a separately secured HTTPS tunnel or outbound agent.")
+    with st.form("solidworks_block_form"):
+        part_name = st.text_input("Part name", "JARVIS_Block")
+        c1, c2, c3 = st.columns(3)
+        length = c1.number_input("Length (mm)", min_value=1.0, max_value=2000.0, value=80.0)
+        width = c2.number_input("Width (mm)", min_value=1.0, max_value=2000.0, value=50.0)
+        height = c3.number_input("Extrusion (mm)", min_value=1.0, max_value=2000.0, value=12.0)
+        approved = st.checkbox("I approve creating and saving this new part on my PC.")
+        create_part = st.form_submit_button("Create part in SolidWorks", disabled=not approved)
+    if create_part:
+        try:
+            cad_url = st.secrets.get("CAD_AGENT_URL", "http://127.0.0.1:8765").rstrip("/")
+            token = st.secrets.get("CAD_AGENT_TOKEN", "")
+            if not token:
+                st.error("Set CAD_AGENT_TOKEN in Streamlit Secrets (and JARVIS_CAD_TOKEN in the Windows agent).")
+            elif not cad_url.startswith("https://") and "127.0.0.1" not in cad_url and "localhost" not in cad_url:
+                st.error("Remote CAD agents must use HTTPS. Do not expose the local agent directly to the public internet.")
+            else:
+                result = requests.post(
+                    cad_url + "/create-block",
+                    headers={"Authorization": f"Bearer {token}"},
+                    json={"name": part_name, "length_mm": length, "width_mm": width,
+                          "height_mm": height, "confirm": True},
+                    timeout=90,
+                )
+                result.raise_for_status()
+                data = result.json()
+                st.success(f"SolidWorks part created: {data.get('file', 'Saved')}")
+                st.json(data)
+        except Exception as exc:
+            st.error(f"CAD agent request failed: {exc}")
+    st.markdown("**Windows setup:**")
+    st.code("py -m pip install -r jarvis/cad_agent/requirements-windows.txt\n$env:JARVIS_CAD_TOKEN = \"your-long-random-token\"\npy jarvis/cad_agent/solidworks_agent.py", language="powershell")
+    st.caption("The agent listens on 127.0.0.1:8765 and writes only to Documents/JARVIS_CAD_OUTPUT. See jarvis/cad_agent/README.md.")
 
 with system_tab:
     st.subheader("System status and setup")
@@ -209,5 +250,5 @@ with system_tab:
     st.write("**Optional integrations**")
     st.write("• Google Programmable Search: GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX")
     st.write("• GitHub: GITHUB_TOKEN + GITHUB_REPO + GITHUB_BRANCH")
-    st.write("• SolidWorks: Windows local agent is a separate deployment milestone.")
+    st.write("• SolidWorks: Windows local agent prototype is in jarvis/cad_agent; rectangular extrusion only.")
     st.write("**Security:** keys belong in Streamlit Secrets, never in Git commits or chat messages.")
