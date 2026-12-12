@@ -4,7 +4,9 @@ import requests
 import streamlit as st
 from core.brain import ask_jarvis, transcribe_audio, synthesize_speech
 from core.knowledge import add_text, count_items, search as search_knowledge
-from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats)
+from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats, assign_project, project_names)
+from core.reflection import run_reflection, list_flags, resolve_flag, save_calculation, project_usage
+from core.engineering import calculate
 from integrations.research import search_web
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
 
@@ -23,7 +25,7 @@ div.stButton>button{border:1px solid #299fd1;border-radius:10px;background:#102b
 
 for key, default in {
     "messages": [], "last_audio_hash": None, "loaded_github_file": "",
-    "github_editor": "", "speak_replies": False, "github_branch_override": "",
+    "github_editor": "", "speak_replies": False, "github_branch_override": "", "jarvis_project": "general",
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -32,6 +34,8 @@ with st.sidebar:
     st.markdown("# 🤖 J.A.R.V.I.S.")
     st.markdown('<div class="jarvis-status">● ENGINEERING SYSTEM</div>', unsafe_allow_html=True)
     st.caption("AeroMind · JARVIS development branch")
+    project_options = ["general", "aeromind", "flow morph", "airfoil research", "cad", "solidworks", "other"]
+    st.session_state.jarvis_project = st.selectbox("Active project space", project_options, index=project_options.index(st.session_state.jarvis_project) if st.session_state.jarvis_project in project_options else 0, help="Project-specific approved knowledge is retrieved alongside general knowledge.")
     st.divider()
     st.metric("Knowledge chunks", count_items())
     learning_status = learning_stats()
@@ -49,8 +53,8 @@ st.markdown("<h1 style='text-align:center;letter-spacing:7px'>J.A.R.V.I.S.</h1>"
 st.markdown("<p style='text-align:center;color:#91b9d6'>JUST A RATHER VERY INTELLIGENT SYSTEM</p>", unsafe_allow_html=True)
 st.markdown('<p class="jarvis-status" style="text-align:center">● MULTI-MODULE INTERFACE</p>', unsafe_allow_html=True)
 
-chat_tab, knowledge_tab, research_tab, github_tab, cad_tab, system_tab = st.tabs(
-    ["◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "▧ SolidWorks", "⚙ System"]
+chat_tab, knowledge_tab, research_tab, github_tab, cad_tab, reflection_tab, system_tab = st.tabs(
+    ["◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "▧ SolidWorks", "✧ Reflection", "⚙ System"]
 )
 
 def respond(prompt):
@@ -81,7 +85,7 @@ with chat_tab:
                 c1, c2 = st.columns(2)
                 if c1.button("Useful — learn candidate", key=f"feedback_good_{message_index}"):
                     record_feedback(question, message["content"], "positive")
-                    add_candidate_memory("interaction", "Question: " + question + "\nHelpful response: " + message["content"])
+                    add_candidate_memory("interaction", "Question: " + question + "\nHelpful response: " + message["content"], project=st.session_state.jarvis_project)
                     st.success("Saved as a candidate. Approve it in the Learning Vault before JARVIS uses it.")
                 if c2.button("Needs correction", key=f"feedback_bad_{message_index}"):
                     record_feedback(question, message["content"], "negative")
@@ -89,7 +93,7 @@ with chat_tab:
                 correction = st.text_input("What should JARVIS correct or remember?", key=f"correction_{message_index}")
                 if st.button("Submit correction for review", key=f"submit_correction_{message_index}", disabled=not correction.strip()):
                     record_feedback(question, message["content"], "correction", correction)
-                    add_candidate_memory("correction", "Question: " + question + "\nCorrection from user: " + correction)
+                    add_candidate_memory("correction", "Question: " + question + "\nCorrection from user: " + correction, project=st.session_state.jarvis_project)
                     st.success("Correction saved as a candidate. Approve it in the Learning Vault to use it in future answers.")
     prompt = st.chat_input("How may I assist you?")
     if prompt:
@@ -145,7 +149,7 @@ with knowledge_tab:
                     text = "\n".join(p.text for p in doc.paragraphs)
                 else:
                     text = data.decode("utf-8", errors="replace")
-                add_evidence(file.name, text, ["uploaded:" + file.name], "user_upload")
+                add_evidence(file.name, text, ["uploaded:" + file.name], "user_upload", project=st.session_state.jarvis_project)
                 total += 1
             except Exception as exc:
                 st.error(f"{file.name}: {exc}")
@@ -186,7 +190,7 @@ with knowledge_tab:
 
     query = st.text_input("Search verified references")
     if query:
-        for item in search_verified(query, limit=8):
+        for item in search_verified(query, limit=8, project=st.session_state.jarvis_project):
             with st.expander(item["title"]):
                 st.write(item["content"])
                 st.caption("Sources: " + item["source_urls"])
@@ -208,7 +212,7 @@ with research_tab:
             st.write(item["snippet"])
             st.link_button("Open source", item["url"]) if item["url"].startswith("http") else None
             if st.button("Save to Learning Vault", key=f"save_research_{i}"):
-                add_evidence(item["title"], item["snippet"], [item["url"]], "web_search")
+                add_evidence(item["title"], item["snippet"], [item["url"]], "web_search", project=st.session_state.jarvis_project)
                 st.success("Added to the pending verification queue. Open and check the source before approving it.")
 
 with github_tab:
@@ -312,6 +316,83 @@ with cad_tab:
     st.markdown("**Windows setup:**")
     st.code("py -m pip install -r jarvis/cad_agent/requirements-windows.txt\n$env:JARVIS_CAD_TOKEN = \"your-long-random-token\"\npy jarvis/cad_agent/solidworks_agent.py", language="powershell")
     st.caption("The agent listens on 127.0.0.1:8765 and writes only to Documents/JARVIS_CAD_OUTPUT. See jarvis/cad_agent/README.md.")
+
+
+with reflection_tab:
+    st.subheader("Reflection Engine")
+    st.write("JARVIS reviews feedback, memory retrieval activity, possible duplicates, possible contradictions, and ageing evidence. Findings are review candidates—not automatic truth or automatic deletion.")
+    st.caption("Active project space: " + st.session_state.jarvis_project)
+    if st.button("Run reflection audit", type="primary"):
+        try:
+            st.session_state["reflection_report"] = run_reflection()
+            st.success("Reflection audit completed.")
+        except Exception as exc:
+            st.error("Reflection audit failed: " + str(exc))
+    report = st.session_state.get("reflection_report")
+    if report:
+        a, b, d = st.columns(3)
+        a.metric("Open review flags", report["open_flags"])
+        b.metric("Possible duplicates", len(report["duplicate_candidates"]))
+        d.metric("Possible contradictions", len(report["contradiction_candidates"]))
+        st.markdown("#### Feedback patterns")
+        for item in report["feedback_patterns"]:
+            st.json(item)
+        st.markdown("#### Memory usefulness")
+        st.caption("Retrieval count measures how often a memory was returned, not whether it improved answer quality. Feedback must be interpreted alongside this signal.")
+        if report["memory_usage"]:
+            st.dataframe(report["memory_usage"], use_container_width=True, hide_index=True)
+        else:
+            st.info("No approved memories have been retrieved yet.")
+        st.markdown("#### Possible duplicates")
+        for item in report["duplicate_candidates"]:
+            st.warning(str(item))
+        st.markdown("#### Possible contradictions")
+        for item in report["contradiction_candidates"]:
+            st.warning(str(item))
+        st.markdown("#### Evidence needing freshness review")
+        for item in report["stale_evidence"]:
+            st.info(str(item))
+    st.divider()
+    st.markdown("#### Review flags")
+    for flag in list_flags():
+        with st.expander(f"{flag['flag_type']} · {flag['entity_type']} #{flag['entity_id']}"):
+            st.write(flag["detail"])
+            f1, f2, f3 = st.columns(3)
+            if f1.button("Mark reviewed", key=f"flag_review_{flag['id']}"):
+                resolve_flag(flag["id"], "reviewed")
+                st.rerun()
+            if f2.button("Dismiss", key=f"flag_dismiss_{flag['id']}"):
+                resolve_flag(flag["id"], "dismissed")
+                st.rerun()
+            if f3.button("Mark actioned", key=f"flag_action_{flag['id']}"):
+                resolve_flag(flag["id"], "actioned")
+                st.rerun()
+    st.divider()
+    st.markdown("#### Engineering calculation workbench")
+    st.write("Runs restricted arithmetic expressions in Python and compares supported arithmetic with Python's Decimal implementation.")
+    expression = st.text_input("Expression", placeholder="(100000 / 17) * 1.5")
+    unit_note = st.text_input("Units and assumptions (write these explicitly)", placeholder="N, MPa; assumes uniform pressure")
+    if st.button("Calculate and cross-check", disabled=not expression.strip()):
+        try:
+            result = calculate(expression)
+            st.session_state["last_calculation"] = result
+            save_calculation(result, st.session_state.jarvis_project)
+        except Exception as exc:
+            st.error("Calculation error: " + str(exc))
+    calc = st.session_state.get("last_calculation")
+    if calc:
+        st.metric("Calculated numeric result", f"{calc['result']:.12g}")
+        st.write("**Expression:**", calc["expression"])
+        st.write("**Independent check:**", calc["cross_check"])
+        st.write("**Units / assumptions supplied:**", unit_note or "Not supplied")
+        st.warning(calc["warning"] + " The tool does not infer dimensions or certify an engineering design.")
+    st.divider()
+    st.markdown("#### Project spaces")
+    st.write("Project-specific evidence and memories are tagged when added; JARVIS retrieves matching project material plus general knowledge. Existing untagged records remain in general.")
+    st.write("Known project spaces: " + ", ".join(project_names()))
+    usage = project_usage()
+    if usage:
+        st.dataframe(usage, use_container_width=True, hide_index=True)
 
 with system_tab:
     st.subheader("System status and setup")
