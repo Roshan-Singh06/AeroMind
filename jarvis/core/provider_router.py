@@ -73,7 +73,7 @@ def generate_reply(messages: list[dict], system_prompt: str) -> tuple[str, str]:
                 client = OpenAI(
                     api_key=key,
                     base_url=provider.base_url,
-                    timeout=45.0,
+                    timeout=18.0,
                     max_retries=0,
                 )
                 response = client.chat.completions.create(
