@@ -155,3 +155,13 @@ def review_candidates(limit=20):
             continue
     return items
 
+def mark_review_candidate(interaction_id, approved):
+    """Mark a conversation candidate after it has been copied into the curated memory queue."""
+    status = "promoted_to_memory_queue" if approved else "dismissed"
+    with _db() as db:
+        cur = db.execute(
+            "UPDATE interaction_archive SET status=? WHERE id=? AND status='review_candidate'",
+            (status, int(interaction_id)),
+        )
+        return cur.rowcount == 1
+
