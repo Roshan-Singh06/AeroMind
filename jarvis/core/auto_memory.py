@@ -130,3 +130,28 @@ def retrieve_interactions(query, project="general", limit=3, scan_limit=500):
     ranked.sort(key=lambda item: (item["relevance"], item["importance"], item["created_at"]), reverse=True)
     return ranked[:max(1, min(int(limit), 5))]
 
+def review_candidates(limit=20):
+    """Return decrypted high-value/repeated turns for human approval in the Learning Vault."""
+    cipher = _cipher()
+    if cipher is None:
+        return []
+    with _db() as db:
+        rows = db.execute(
+            "SELECT id,prompt_cipher,answer_cipher,project,importance,frequency,created_at "
+            "FROM interaction_archive WHERE status='review_candidate' ORDER BY importance DESC,frequency DESC,created_at DESC LIMIT ?",
+            (max(1, min(int(limit), 50)),),
+        ).fetchall()
+    items = []
+    for row in rows:
+        try:
+            items.append({
+                "id": row["id"],
+                "prompt": cipher.decrypt(row["prompt_cipher"]).decode("utf-8"),
+                "answer": cipher.decrypt(row["answer_cipher"]).decode("utf-8"),
+                "project": row["project"], "importance": row["importance"],
+                "frequency": row["frequency"], "created_at": row["created_at"],
+            })
+        except Exception:
+            continue
+    return items
+
