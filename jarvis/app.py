@@ -10,6 +10,7 @@ from core.knowledge import add_text, count_items, search as search_knowledge
 from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats, assign_project, project_names, approved_memories, archive_memory)
 from core.reflection import run_reflection, list_flags, resolve_flag, save_calculation, project_usage
 from core.engineering import calculate
+from core.auto_memory import capture_interaction, archive_stats
 from integrations.research import research_web, google_search_configured, google_cse_id
 from integrations.world_intelligence import render_world_dashboard
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
@@ -101,6 +102,12 @@ def respond(prompt):
         try:
             answer = ask_lea(st.session_state.messages)
             st.session_state.messages.append({"role": "assistant", "content": answer, "retrieved_items": st.session_state.get("last_retrieved_knowledge", [])})
+            try:
+                st.session_state["last_archive_status"] = capture_interaction(
+                    prompt, answer, project=st.session_state.lea_project
+                )
+            except Exception as memory_error:
+                st.session_state["last_archive_status"] = {"stored": False, "reason": str(memory_error)}
             return answer
         except Exception as exc:
             st.session_state.messages.pop()
