@@ -9,9 +9,9 @@ This agent runs on the Windows PC that has SolidWorks installed. It is separate 
 3. In PowerShell:
 
 ```powershell
-py -m pip install -r lea/cad_agent/requirements-windows.txt
+py -m pip install -r jarvis/cad_agent/requirements-windows.txt
 $env:LEA_CAD_TOKEN = "replace-with-a-long-random-secret-at-least-24-characters"
-py lea/cad_agent/solidworks_agent.py
+py jarvis/cad_agent/solidworks_agent.py
 ```
 
 4. The service listens only on `127.0.0.1:8765`.
