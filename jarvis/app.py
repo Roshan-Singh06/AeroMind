@@ -10,7 +10,7 @@ from core.knowledge import add_text, count_items, search as search_knowledge
 from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats, assign_project, project_names, approved_memories, archive_memory)
 from core.reflection import run_reflection, list_flags, resolve_flag, save_calculation, project_usage
 from core.engineering import calculate
-from integrations.research import grounded_research
+from integrations.research import research_web, google_search_configured, google_cse_id
 from integrations.world_intelligence import render_world_dashboard
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
 
