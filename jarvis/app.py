@@ -11,6 +11,7 @@ from core.learning import (add_evidence, add_candidate_memory, record_feedback, 
 from core.reflection import run_reflection, list_flags, resolve_flag, save_calculation, project_usage
 from core.engineering import calculate
 from integrations.research import grounded_research
+from integrations.world_intelligence import render_world_dashboard
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
 
 voice_wake_component = components.declare_component(
@@ -26,7 +27,29 @@ h1,h2,h3{color:#7bdcff!important}
 div[data-testid="stChatMessage"]{background:rgba(18,43,67,.58);border:1px solid rgba(92,190,255,.14);border-radius:14px}
 div.stButton>button{border:1px solid #299fd1;border-radius:10px;background:#102b43;color:#eaf8ff}
 .lea-status{color:#5de0ae;letter-spacing:2px;font-size:.78rem;font-weight:600}
+
 .muted{color:#91a9bf}
+.block-container{max-width:1500px;padding-top:1.1rem;padding-bottom:3rem}
+.pulse-hero{position:relative;overflow:hidden;padding:30px 34px;margin:4px 0 24px;border:1px solid rgba(91,205,255,.25);border-radius:20px;background:radial-gradient(circle at 82% 25%,rgba(20,126,164,.24),transparent 34%),linear-gradient(115deg,rgba(8,25,43,.98),rgba(10,43,62,.78));box-shadow:0 16px 55px rgba(0,0,0,.22)}
+.pulse-kicker,.pulse-section-label{font-size:.72rem;letter-spacing:2.6px;color:#63d8e8;font-weight:700}
+.pulse-title{font-size:clamp(2.3rem,5vw,4.2rem);line-height:1.05;font-weight:800;letter-spacing:5px;color:#e9f8ff;margin-top:8px}
+.pulse-title span{color:#63dfc0}
+.pulse-sub{font-size:1rem;color:#9dbbce;margin-top:8px}
+.pulse-status{font-size:.68rem;letter-spacing:1.7px;color:#69e3c2;margin-top:18px}
+.pulse-status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#65e5bf;box-shadow:0 0 12px #65e5bf;margin-right:8px}
+.pulse-clock{padding:14px 16px;border:1px solid rgba(103,190,224,.18);border-radius:13px;background:rgba(9,30,48,.72);min-height:92px}
+.pulse-clock div{font-size:.66rem;letter-spacing:2px;color:#76b9d1;font-weight:700}
+.pulse-clock strong{display:block;font-size:1.65rem;letter-spacing:1px;color:#e5f8ff;margin:3px 0}
+.pulse-clock small{color:#87a9bd}
+.pulse-section-label{margin:30px 0 14px;padding-bottom:9px;border-bottom:1px solid rgba(92,190,255,.18)}
+.pulse-info{display:flex;align-items:center;gap:15px;padding:13px 15px;margin:9px 0;border:1px solid rgba(103,190,224,.16);border-radius:12px;background:rgba(10,33,51,.7)}
+.pulse-info b{font-size:1.65rem;color:#65dfc2;min-width:40px}
+.pulse-info span{font-size:.72rem;letter-spacing:1.5px;color:#a7c5d7}
+.pulse-story{padding:13px 16px;margin:8px 0;border-left:2px solid #43cbb8;border-radius:0 10px 10px 0;background:rgba(10,32,49,.74)}
+.pulse-story-meta{font-size:.65rem;letter-spacing:1.1px;color:#71b8ce;text-transform:uppercase;margin-bottom:6px}
+.pulse-story a{font-size:.96rem;font-weight:600;color:#e1f4ff!important;text-decoration:none!important}
+.pulse-story a:hover{color:#66e2c5!important}
+.pulse-footnote{margin-top:28px;padding:14px;text-align:center;border-top:1px solid rgba(92,190,255,.15);font-size:.65rem;letter-spacing:1.4px;color:#7394a9}
 </style>
 """, unsafe_allow_html=True)
 
@@ -66,12 +89,10 @@ with st.sidebar:
         st.rerun()
     st.caption("Cloud app · Local CAD control requires a separately installed Windows agent.")
 
-st.markdown("<h1 style='text-align:center;letter-spacing:7px'>L.E.A.</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center;color:#91b9d6'>LEARNING & ENGINEERING ASSISTANT</p>", unsafe_allow_html=True)
-st.markdown('<p class="lea-status" style="text-align:center">● MULTI-MODULE INTERFACE</p>', unsafe_allow_html=True)
+st.markdown("<div style='display:flex;align-items:center;justify-content:space-between;padding:5px 2px 14px'><div><span style='font-size:1.15rem;font-weight:800;letter-spacing:4px;color:#e4f7ff'>L.E.A.</span><span style='font-size:.7rem;letter-spacing:2px;color:#70b9d0;margin-left:14px'>LEARNING · ENGINEERING · AWARENESS</span></div><div style='font-size:.68rem;letter-spacing:2px;color:#5de0ae'>● SYSTEM ONLINE</div></div>", unsafe_allow_html=True)
 
-chat_tab, knowledge_tab, research_tab, github_tab, cad_tab, reflection_tab, system_tab = st.tabs(
-    ["◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "▧ SolidWorks", "✧ Reflection", "⚙ System"]
+world_tab, chat_tab, knowledge_tab, research_tab, github_tab, cad_tab, reflection_tab, system_tab = st.tabs(
+    ["◎ World Pulse", "◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "▧ SolidWorks", "✧ Reflection", "⚙ System"]
 )
 
 def respond(prompt):
@@ -85,6 +106,9 @@ def respond(prompt):
             st.session_state.messages.pop()
             st.error(f"Request failed: {exc}")
             return None
+
+with world_tab:
+    render_world_dashboard()
 
 with chat_tab:
     left, right = st.columns([3, 1])
