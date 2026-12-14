@@ -10,7 +10,7 @@ from core.knowledge import add_text, count_items, search as search_knowledge
 from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats, assign_project, project_names, approved_memories, archive_memory)
 from core.reflection import run_reflection, list_flags, resolve_flag, save_calculation, project_usage
 from core.engineering import calculate
-from core.auto_memory import capture_interaction, archive_stats
+from core.auto_memory import capture_interaction, archive_stats, review_candidates, mark_review_candidate
 from integrations.research import research_web, google_search_configured, google_cse_id
 from integrations.world_intelligence import render_world_dashboard
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
@@ -253,6 +253,28 @@ with knowledge_tab:
     st.divider()
     st.subheader("Memory candidates")
     st.caption("Feedback does not automatically become a fact. Review and approve personal preferences, project context, and corrections deliberately.")
+    st.markdown("#### Automatically detected conversation memories")
+    st.caption("LEA ranks encrypted conversations by importance and repetition. These are historical candidates, not verified facts. Promote only durable preferences, decisions or project context.")
+    for turn in review_candidates():
+        with st.expander(f"Importance {turn['importance']}/10 · repeated {turn['frequency']}× · {turn['project']} · {turn['created_at'][:10]}"):
+            st.markdown("**Earlier request**")
+            st.write(turn["prompt"])
+            st.markdown("**Earlier response**")
+            st.write(turn["answer"][:2500])
+            promote_col, dismiss_col = st.columns(2)
+            if promote_col.button("Send to memory review queue", key=f"promote_interaction_{turn['id']}"):
+                memory_id = add_candidate_memory(
+                    "historical_conversation",
+                    "Earlier user request: " + turn["prompt"] + "\nRelevant historical response: " + turn["answer"],
+                    origin="automatic_importance_triage",
+                    project=turn["project"],
+                )
+                mark_review_candidate(turn["id"], True)
+                st.success(f"Added as candidate memory #{memory_id}. Approve it below before LEA treats it as trusted user context.")
+                st.rerun()
+            if dismiss_col.button("Dismiss candidate", key=f"dismiss_interaction_{turn['id']}"):
+                mark_review_candidate(turn["id"], False)
+                st.rerun()
     for item in pending_memories():
         with st.expander("Candidate: " + item["category"] + " · #" + str(item["id"])):
             st.write(item["content"][:2500])
