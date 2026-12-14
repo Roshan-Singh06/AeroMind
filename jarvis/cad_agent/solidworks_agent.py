@@ -10,8 +10,8 @@ import re
 import traceback
 
 HOST, PORT = "127.0.0.1", 8765
-TOKEN = os.environ.get("JARVIS_CAD_TOKEN", "")
-OUTPUT_DIR = Path.home() / "Documents" / "JARVIS_CAD_OUTPUT"
+TOKEN = os.environ.get("LEA_CAD_TOKEN") or os.environ.get("JARVIS_CAD_TOKEN", "")
+OUTPUT_DIR = Path.home() / "Documents" / "LEA_CAD_OUTPUT"
 
 
 def create_extruded_block(length_mm, width_mm, height_mm, name):
@@ -79,7 +79,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/create-block":
             return self._send(404, {"error": "not found"})
         if not TOKEN or len(TOKEN) < 24:
-            return self._send(503, {"error": "Set a random JARVIS_CAD_TOKEN of at least 24 characters."})
+            return self._send(503, {"error": "Set LEA_CAD_TOKEN to a random secret of at least 24 characters."})
         if self.headers.get("Authorization") != f"Bearer {TOKEN}":
             return self._send(401, {"error": "unauthorized"})
         try:
@@ -105,6 +105,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not TOKEN or len(TOKEN) < 24:
         raise SystemExit("Set JARVIS_CAD_TOKEN to a random secret of at least 24 characters.")
-    print(f"JARVIS SolidWorks agent listening on http://{HOST}:{PORT}")
+    print(f"LEA SolidWorks agent listening on http://{HOST}:{PORT}")
     print(f"CAD output folder: {OUTPUT_DIR}")
     HTTPServer((HOST, PORT), Handler).serve_forever()
