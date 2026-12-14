@@ -1,52 +1,23 @@
+# LEA — Learning & Engineering Assistant
 
-# AeroMind
+This repository contains the LEA UAV simulation (root `app.py`) and the LEA Engineering Assistant (`jarvis/app.py`).
 
-Autonomous UAV Navigation and Digital Twin Platform.
+## UAV platform
 
-## Features
-
-- Streamlit web dashboard
-- Configurable quadcopter
-- Simplified 3D translational physics
-- PID altitude control
-- Wind disturbance modelling
-- OpenStreetMap building retrieval
-- GeoJSON upload
-- Elevation CSV processing
-- Geographic distance calculation
-- Building intersection checks
-- Experimental Q-learning navigation
-- Flight analytics and CSV export
-
-## Deployment
-
-1. Create a GitHub repository named AeroMind.
-2. Upload the complete project folder.
-3. Open https://share.streamlit.io/
-4. Connect your GitHub account.
-5. Select the AeroMind repository.
-6. Select app.py as the main file.
-7. Deploy.
-
-## Local development
-
-Install dependencies:
-
+```bash
 pip install -r requirements.txt
-
-Run:
-
 streamlit run app.py
+```
 
-## Limitations
+## LEA assistant
 
-This is an experimental simulation platform.
+```bash
+pip install -r requirements.txt
+streamlit run jarvis/app.py
+```
 
-It does not implement certified flight control,
-complete 6-DOF dynamics, validated obstacle avoidance,
-or real-world autonomous navigation.
+Streamlit Cloud: select this repository, branch `jarvis-development`, and entrypoint `jarvis/app.py`.
 
-The Q-learning model is a grid-navigation experiment,
-not a trained physical drone controller.
+The UAV platform is an experimental simulation, not certified flight-control software. LEA's learning system stores approved evidence and memories; it does not autonomously retrain model weights. Streamlit Cloud local storage may be ephemeral. The SolidWorks bridge requires a separately running Windows agent.
 
-Map data availability depends on external providers.
+See `jarvis/README.md` for setup, deployment and security notes.

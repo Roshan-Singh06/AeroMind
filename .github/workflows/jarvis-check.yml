@@ -1,4 +1,4 @@
-name: JARVIS syntax check
+name: LEA syntax check
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
           python-version: "3.11"
       - name: Compile Python modules
         run: python -m compileall -q jarvis
-      - name: Run JARVIS unit tests
+      - name: Run LEA unit tests
         run: |
           cd jarvis
           python -m unittest discover -s tests -v

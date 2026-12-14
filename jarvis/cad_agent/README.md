@@ -1,4 +1,4 @@
-# JARVIS SolidWorks local agent (Windows)
+# LEA SolidWorks local agent (Windows)
 
 This agent runs on the Windows PC that has SolidWorks installed. It is separate from Streamlit Cloud because a cloud container cannot directly operate desktop SolidWorks.
 
@@ -9,19 +9,19 @@ This agent runs on the Windows PC that has SolidWorks installed. It is separate 
 3. In PowerShell:
 
 ```powershell
-py -m pip install -r jarvis/cad_agent/requirements-windows.txt
-$env:JARVIS_CAD_TOKEN = "replace-with-a-long-random-secret-at-least-24-characters"
-py jarvis/cad_agent/solidworks_agent.py
+py -m pip install -r lea/cad_agent/requirements-windows.txt
+$env:LEA_CAD_TOKEN = "replace-with-a-long-random-secret-at-least-24-characters"
+py lea/cad_agent/solidworks_agent.py
 ```
 
 4. The service listens only on `127.0.0.1:8765`.
-5. It currently creates a confirmed rectangular sketch-and-extrude part and saves it under `Documents/JARVIS_CAD_OUTPUT`.
+5. It currently creates a confirmed rectangular sketch-and-extrude part and saves it under `Documents/LEA_CAD_OUTPUT`.
 
 ## API
 
 `GET http://127.0.0.1:8765/health`
 
-`POST http://127.0.0.1:8765/create-block` with header `Authorization: Bearer <JARVIS_CAD_TOKEN>` and JSON body:
+`POST http://127.0.0.1:8765/create-block` with header `Authorization: Bearer <LEA_CAD_TOKEN>` and JSON body:
 
 ```json
 {

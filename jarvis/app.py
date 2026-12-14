@@ -1,17 +1,24 @@
 import hashlib
 import io
+from pathlib import Path
+import streamlit.components.v1 as components
 import re
 import requests
 import streamlit as st
-from core.brain import ask_jarvis, transcribe_audio, synthesize_speech
+from core.brain import ask_lea, transcribe_audio, synthesize_speech
 from core.knowledge import add_text, count_items, search as search_knowledge
 from core.learning import (add_evidence, add_candidate_memory, record_feedback, review_evidence, review_memory, pending_evidence, pending_memories, search_verified, stats as learning_stats, assign_project, project_names, approved_memories, archive_memory)
 from core.reflection import run_reflection, list_flags, resolve_flag, save_calculation, project_usage
 from core.engineering import calculate
-from integrations.research import search_web
+from integrations.research import research_web, google_search_configured, google_cse_id
+from integrations.world_intelligence import render_world_dashboard
 from integrations.github_api import configured_repo, list_files, read_file, write_file, create_branch, create_pull_request
 
-st.set_page_config(page_title="JARVIS | Engineering AI", page_icon="🤖", layout="wide")
+voice_wake_component = components.declare_component(
+    "lea_voice_wake", path=str(Path(__file__).parent / "components" / "voice_wake")
+)
+
+st.set_page_config(page_title="LEA | Engineering AI", page_icon="🤖", layout="wide")
 st.markdown("""
 <style>
 .stApp{background:radial-gradient(ellipse at 50% 0%,#142c49 0%,#081321 50%,#050b13 100%);color:#e8f4ff}
@@ -19,34 +26,56 @@ section[data-testid="stSidebar"]{background:#091525;border-right:1px solid #2450
 h1,h2,h3{color:#7bdcff!important}
 div[data-testid="stChatMessage"]{background:rgba(18,43,67,.58);border:1px solid rgba(92,190,255,.14);border-radius:14px}
 div.stButton>button{border:1px solid #299fd1;border-radius:10px;background:#102b43;color:#eaf8ff}
-.jarvis-status{color:#5de0ae;letter-spacing:2px;font-size:.78rem;font-weight:600}
+.lea-status{color:#5de0ae;letter-spacing:2px;font-size:.78rem;font-weight:600}
+
 .muted{color:#91a9bf}
+.block-container{max-width:1500px;padding-top:1.1rem;padding-bottom:3rem}
+.pulse-hero{position:relative;overflow:hidden;padding:30px 34px;margin:4px 0 24px;border:1px solid rgba(91,205,255,.25);border-radius:20px;background:radial-gradient(circle at 82% 25%,rgba(20,126,164,.24),transparent 34%),linear-gradient(115deg,rgba(8,25,43,.98),rgba(10,43,62,.78));box-shadow:0 16px 55px rgba(0,0,0,.22)}
+.pulse-kicker,.pulse-section-label{font-size:.72rem;letter-spacing:2.6px;color:#63d8e8;font-weight:700}
+.pulse-title{font-size:clamp(2.3rem,5vw,4.2rem);line-height:1.05;font-weight:800;letter-spacing:5px;color:#e9f8ff;margin-top:8px}
+.pulse-title span{color:#63dfc0}
+.pulse-sub{font-size:1rem;color:#9dbbce;margin-top:8px}
+.pulse-status{font-size:.68rem;letter-spacing:1.7px;color:#69e3c2;margin-top:18px}
+.pulse-status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#65e5bf;box-shadow:0 0 12px #65e5bf;margin-right:8px}
+.pulse-clock{padding:14px 16px;border:1px solid rgba(103,190,224,.18);border-radius:13px;background:rgba(9,30,48,.72);min-height:92px}
+.pulse-clock div{font-size:.66rem;letter-spacing:2px;color:#76b9d1;font-weight:700}
+.pulse-clock strong{display:block;font-size:1.65rem;letter-spacing:1px;color:#e5f8ff;margin:3px 0}
+.pulse-clock small{color:#87a9bd}
+.pulse-section-label{margin:30px 0 14px;padding-bottom:9px;border-bottom:1px solid rgba(92,190,255,.18)}
+.pulse-info{display:flex;align-items:center;gap:15px;padding:13px 15px;margin:9px 0;border:1px solid rgba(103,190,224,.16);border-radius:12px;background:rgba(10,33,51,.7)}
+.pulse-info b{font-size:1.65rem;color:#65dfc2;min-width:40px}
+.pulse-info span{font-size:.72rem;letter-spacing:1.5px;color:#a7c5d7}
+.pulse-story{padding:13px 16px;margin:8px 0;border-left:2px solid #43cbb8;border-radius:0 10px 10px 0;background:rgba(10,32,49,.74)}
+.pulse-story-meta{font-size:.65rem;letter-spacing:1.1px;color:#71b8ce;text-transform:uppercase;margin-bottom:6px}
+.pulse-story a{font-size:.96rem;font-weight:600;color:#e1f4ff!important;text-decoration:none!important}
+.pulse-story a:hover{color:#66e2c5!important}
+.pulse-footnote{margin-top:28px;padding:14px;text-align:center;border-top:1px solid rgba(92,190,255,.15);font-size:.65rem;letter-spacing:1.4px;color:#7394a9}
 </style>
 """, unsafe_allow_html=True)
 
 for key, default in {
-    "messages": [], "last_audio_hash": None, "loaded_github_file": "",
-    "github_editor": "", "speak_replies": False, "github_branch_override": "", "jarvis_project": "general",
+    "messages": [], "last_audio_hash": None, "last_voice_event_id": None, "loaded_github_file": "",
+    "github_editor": "", "speak_replies": False, "github_branch_override": "", "lea_project": "general",
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
 
 with st.sidebar:
-    st.markdown("# 🤖 J.A.R.V.I.S.")
-    st.markdown('<div class="jarvis-status">● ENGINEERING SYSTEM</div>', unsafe_allow_html=True)
-    st.caption("AeroMind · JARVIS development branch")
-    project_options = list(dict.fromkeys(["general", "aeromind", "flow morph", "airfoil research", "cad", "solidworks", "other"] + project_names()))
-    selected_project = st.selectbox("Active project space", project_options, index=project_options.index(st.session_state.jarvis_project) if st.session_state.jarvis_project in project_options else 0, key="project_select", help="Project-specific approved knowledge is retrieved alongside general knowledge.")
+    st.markdown("# 🤖 L.E.A.")
+    st.markdown('<div class="lea-status">● ENGINEERING SYSTEM</div>', unsafe_allow_html=True)
+    st.caption("LEA · LEA development branch")
+    project_options = list(dict.fromkeys(["general", "lea", "flow morph", "airfoil research", "cad", "solidworks", "other"] + project_names()))
+    selected_project = st.selectbox("Active project space", project_options, index=project_options.index(st.session_state.lea_project) if st.session_state.lea_project in project_options else 0, key="project_select", help="Project-specific approved knowledge is retrieved alongside general knowledge.")
     custom_project = st.text_input("Or create/use a project space", placeholder="e.g. hydraulic press")
     if custom_project.strip():
         candidate_project = custom_project.strip().lower()
         if re.fullmatch(r"[a-z0-9][a-z0-9 _-]{0,39}", candidate_project):
-            st.session_state.jarvis_project = candidate_project
+            st.session_state.lea_project = candidate_project
         else:
             st.warning("Project names must start with a letter or number and use only letters, numbers, spaces, _ or - (max 40 characters).")
-            st.session_state.jarvis_project = selected_project
+            st.session_state.lea_project = selected_project
     else:
-        st.session_state.jarvis_project = selected_project
+        st.session_state.lea_project = selected_project
     st.divider()
     st.metric("Knowledge chunks", count_items())
     learning_status = learning_stats()
@@ -54,31 +83,32 @@ with st.sidebar:
     st.metric("Approved memories", learning_status["approved_memories"])
     st.metric("Conversation messages", len(st.session_state.messages))
     st.session_state.speak_replies = st.toggle("Voice response (OpenAI)", value=st.session_state.speak_replies)
-    st.session_state.deep_critique = st.toggle("Deep critique for engineering", value=st.session_state.get("deep_critique", True))
+    st.session_state.deep_critique = st.toggle("Deep critique (slower, two AI passes)", value=st.session_state.get("deep_critique", False))
     if st.button("Clear conversation", use_container_width=True):
         st.session_state.messages = []
         st.rerun()
     st.caption("Cloud app · Local CAD control requires a separately installed Windows agent.")
 
-st.markdown("<h1 style='text-align:center;letter-spacing:7px'>J.A.R.V.I.S.</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center;color:#91b9d6'>JUST A RATHER VERY INTELLIGENT SYSTEM</p>", unsafe_allow_html=True)
-st.markdown('<p class="jarvis-status" style="text-align:center">● MULTI-MODULE INTERFACE</p>', unsafe_allow_html=True)
+st.markdown("<div style='display:flex;align-items:center;justify-content:space-between;padding:5px 2px 14px'><div><span style='font-size:1.15rem;font-weight:800;letter-spacing:4px;color:#e4f7ff'>L.E.A.</span><span style='font-size:.7rem;letter-spacing:2px;color:#70b9d0;margin-left:14px'>LEARNING · ENGINEERING · AWARENESS</span></div><div style='font-size:.68rem;letter-spacing:2px;color:#5de0ae'>● SYSTEM ONLINE</div></div>", unsafe_allow_html=True)
 
-chat_tab, knowledge_tab, research_tab, github_tab, cad_tab, reflection_tab, system_tab = st.tabs(
-    ["◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "▧ SolidWorks", "✧ Reflection", "⚙ System"]
+world_tab, chat_tab, knowledge_tab, research_tab, github_tab, cad_tab, reflection_tab, system_tab = st.tabs(
+    ["◎ World Pulse", "◉ Command", "▤ Learning Vault", "⌕ Web Research", "⌘ GitHub", "▧ SolidWorks", "✧ Reflection", "⚙ System"]
 )
 
 def respond(prompt):
     st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.spinner("JARVIS is thinking and checking relevant knowledge..."):
+    with st.spinner("LEA is thinking and checking relevant knowledge..."):
         try:
-            answer = ask_jarvis(st.session_state.messages)
+            answer = ask_lea(st.session_state.messages)
             st.session_state.messages.append({"role": "assistant", "content": answer, "retrieved_items": st.session_state.get("last_retrieved_knowledge", [])})
             return answer
         except Exception as exc:
             st.session_state.messages.pop()
             st.error(f"Request failed: {exc}")
             return None
+
+with world_tab:
+    render_world_dashboard()
 
 with chat_tab:
     left, right = st.columns([3, 1])
@@ -96,15 +126,15 @@ with chat_tab:
                 c1, c2 = st.columns(2)
                 if c1.button("Useful — learn candidate", key=f"feedback_good_{message_index}"):
                     record_feedback(question, message["content"], "positive", retrieved_items=message.get("retrieved_items", []))
-                    add_candidate_memory("interaction", "Question: " + question + "\nHelpful response: " + message["content"], project=st.session_state.jarvis_project)
-                    st.success("Saved as a candidate. Approve it in the Learning Vault before JARVIS uses it.")
+                    add_candidate_memory("interaction", "Question: " + question + "\nHelpful response: " + message["content"], project=st.session_state.lea_project)
+                    st.success("Saved as a candidate. Approve it in the Learning Vault before LEA uses it.")
                 if c2.button("Needs correction", key=f"feedback_bad_{message_index}"):
                     record_feedback(question, message["content"], "negative", retrieved_items=message.get("retrieved_items", []))
                     st.info("Feedback recorded. Add the correction below.")
-                correction = st.text_input("What should JARVIS correct or remember?", key=f"correction_{message_index}")
+                correction = st.text_input("What should LEA correct or remember?", key=f"correction_{message_index}")
                 if st.button("Submit correction for review", key=f"submit_correction_{message_index}", disabled=not correction.strip()):
                     record_feedback(question, message["content"], "correction", correction, message.get("retrieved_items", []))
-                    add_candidate_memory("correction", "Question: " + question + "\nCorrection from user: " + correction, project=st.session_state.jarvis_project)
+                    add_candidate_memory("correction", "Question: " + question + "\nCorrection from user: " + correction, project=st.session_state.lea_project)
                     st.success("Correction saved as a candidate. Approve it in the Learning Vault to use it in future answers.")
     prompt = st.chat_input("How may I assist you?")
     if prompt:
@@ -120,7 +150,28 @@ with chat_tab:
                 except Exception as exc:
                     st.warning(f"Voice output unavailable: {exc}")
     st.divider()
-    st.subheader("Voice command")
+    st.subheader("Hands-free voice activation")
+    st.caption("Enable the microphone, then say “Hey LEA” followed by your command. Keep this browser tab open in the foreground.")
+    voice_event = voice_wake_component(key="lea_voice_wake")
+    if isinstance(voice_event, dict) and voice_event.get("event_id") != st.session_state.last_voice_event_id:
+        st.session_state.last_voice_event_id = voice_event.get("event_id")
+        if voice_event.get("type") == "wake":
+            st.info("LEA is awake. I'm listening for your command.")
+        elif voice_event.get("type") == "command" and voice_event.get("command", "").strip():
+            spoken_command = voice_event["command"].strip()
+            st.success("Recognized: " + spoken_command)
+            answer = respond(spoken_command)
+            if answer:
+                with st.chat_message("assistant"):
+                    st.markdown(answer)
+                if st.session_state.speak_replies:
+                    try:
+                        st.audio(synthesize_speech(answer), format="audio/mp3")
+                    except Exception as exc:
+                        st.warning(f"Voice output unavailable: {exc}")
+
+    st.divider()
+    st.subheader("Manual voice recording")
     audio = st.audio_input("Record a command")
     if audio is not None:
         raw = audio.getvalue()
@@ -142,7 +193,7 @@ with chat_tab:
 
 with knowledge_tab:
     st.subheader("Learning vault")
-    st.write("Evidence is stored as pending until you review it. Only approved evidence and approved memories are supplied to JARVIS as trusted context.")
+    st.write("Evidence is stored as pending until you review it. Only approved evidence and approved memories are supplied to LEA as trusted context.")
     uploads = st.file_uploader("Add knowledge files", type=["txt","md","pdf","docx","csv"], accept_multiple_files=True)
     if st.button("Add files to verification queue", disabled=not uploads):
         total = 0
@@ -160,11 +211,11 @@ with knowledge_tab:
                     text = "\n".join(p.text for p in doc.paragraphs)
                 else:
                     text = data.decode("utf-8", errors="replace")
-                add_evidence(file.name, text, ["uploaded:" + file.name], "user_upload", project=st.session_state.jarvis_project)
+                add_evidence(file.name, text, ["uploaded:" + file.name], "user_upload", project=st.session_state.lea_project)
                 total += 1
             except Exception as exc:
                 st.error(f"{file.name}: {exc}")
-        st.success(f"Added {total} documents to the pending evidence queue. Approve each item below before JARVIS can retrieve it.")
+        st.success(f"Added {total} documents to the pending evidence queue. Approve each item below before LEA can retrieve it.")
     st.divider()
     st.subheader("Evidence review queue")
     st.caption("Check the source itself, its date and publisher, and whether it supports the claim. Corroborate important engineering claims with an independent source or primary standard.")
@@ -172,8 +223,8 @@ with knowledge_tab:
         with st.expander("Pending: " + item["title"] + " · " + item["source_type"]):
             st.write(item["content"][:3500])
             st.caption("Source reference(s): " + item["source_urls"])
-            if st.button("Assign to active project: " + st.session_state.jarvis_project, key="assign_evidence_" + str(item["id"])):
-                assign_project("evidence", item["id"], st.session_state.jarvis_project)
+            if st.button("Assign to active project: " + st.session_state.lea_project, key="assign_evidence_" + str(item["id"])):
+                assign_project("evidence", item["id"], st.session_state.lea_project)
                 st.success("Project assignment saved.")
                 st.rerun()
             note = st.text_input("Verification note", key="evidence_note_" + str(item["id"]))
@@ -193,8 +244,8 @@ with knowledge_tab:
     for item in pending_memories():
         with st.expander("Candidate: " + item["category"] + " · #" + str(item["id"])):
             st.write(item["content"][:2500])
-            if st.button("Assign to active project: " + st.session_state.jarvis_project, key="assign_memory_" + str(item["id"])):
-                assign_project("memory", item["id"], st.session_state.jarvis_project)
+            if st.button("Assign to active project: " + st.session_state.lea_project, key="assign_memory_" + str(item["id"])):
+                assign_project("memory", item["id"], st.session_state.lea_project)
                 st.success("Project assignment saved.")
                 st.rerun()
             c1, c2 = st.columns(2)
@@ -209,46 +260,78 @@ with knowledge_tab:
 
     query = st.text_input("Search verified references")
     if query:
-        for item in search_verified(query, limit=8, project=st.session_state.jarvis_project):
+        for item in search_verified(query, limit=8, project=st.session_state.lea_project):
             with st.expander(item["title"]):
                 st.write(item["content"])
                 st.caption("Sources: " + item["source_urls"])
     st.caption("This is evidence-grounded retrieval and curated memory, not automatic model-weight training. Streamlit Cloud disk may be ephemeral; configure persistent storage before depending on long-term retention.")
 
 with research_tab:
-    st.subheader("Web research")
-    st.write("Search public web sources and save useful results into your knowledge vault.")
-    q = st.text_input("Research query", placeholder="e.g. SolidWorks API create sketch extrude")
-    if st.button("Search web", disabled=not q.strip()):
+    st.subheader("L.E.A. Web Research")
+    st.write("Search the web, synthesize available evidence, inspect original sources, and send useful material to the Learning Vault for review.")
+    q = st.text_area("Research question", placeholder="e.g. Compare NACA 0012 and NACA 2412 using peer-reviewed aerodynamic studies.", height=90)
+    if st.button("Research the web", type="primary", disabled=not q.strip()):
         try:
-            results = search_web(q.strip(), limit=7)
-            st.session_state["research_results"] = results
+            with st.spinner("Searching the web and preparing the research synthesis..."):
+                st.session_state["grounded_research_result"] = research_web(q.strip(), limit=10)
+            st.session_state["grounded_research_query"] = q.strip()
         except Exception as exc:
             st.error(str(exc))
-    for i, item in enumerate(st.session_state.get("research_results", [])):
-        with st.container(border=True):
-            st.markdown(f"**{item['title']}**")
-            st.write(item["snippet"])
-            st.link_button("Open source", item["url"]) if item["url"].startswith("http") else None
-            if st.button("Save to Learning Vault", key=f"save_research_{i}"):
-                add_evidence(item["title"], item["snippet"], [item["url"]], "web_search", project=st.session_state.jarvis_project)
-                st.success("Added to the pending verification queue. Open and check the source before approving it.")
+    result = st.session_state.get("grounded_research_result")
+    if result:
+        st.caption(result.get("provider", "Web research"))
+        if result.get("grounded"):
+            st.success("Gemini returned Google Search grounding metadata and source links.")
+        else:
+            st.info("Free web retrieval mode: the synthesis is based on search-result snippets, not full-text verification.")
+        st.markdown("### Research synthesis")
+        st.markdown(result["answer"])
+        st.markdown("### Sources")
+        for index, source in enumerate(result.get("sources", []), start=1):
+            st.markdown(f"{index}. [{source['title']}]({source['url']})")
+        if result.get("search_suggestions_html"):
+            st.caption("Google Search suggestions")
+            st.components.v1.html(result["search_suggestions_html"], height=72, scrolling=False)
+        if st.button("Save synthesis and source links to Learning Vault"):
+            urls = [source["url"] for source in result.get("sources", [])]
+            add_evidence(
+                "Web research: " + st.session_state.get("grounded_research_query", "Research"),
+                result["answer"] + "\\n\\nSource links:\\n" + "\\n".join(urls),
+                urls,
+                result.get("mode", "web_research"),
+                project=st.session_state.lea_project,
+            )
+            st.success("Saved as pending evidence. Inspect the original sources before approving.")
 
+    cse_id = google_cse_id()
+    if cse_id:
+        st.divider()
+        st.markdown("### Your Google Programmable Search Engine")
+        st.caption("This is your configured Google search engine. It searches the sites and web scope you selected in its control panel.")
+        st.components.v1.html(
+            f'<script async src="https://cse.google.com/cse.js?cx={cse_id}"></script><div class="gcse-search"></div>',
+            height=650,
+            scrolling=True,
+        )
+    else:
+        st.caption("To embed your Google search engine here, add GOOGLE_CSE_CX to Streamlit Secrets. No Custom Search JSON API key is needed for the embedded search box.")
+    st.caption("Free mode is the default. Paid Gemini Google Search grounding is disabled unless ENABLE_GEMINI_SEARCH_GROUNDING is explicitly set to true.")
+    
 with github_tab:
     st.subheader("GitHub workspace")
     repo = configured_repo()
     branch = ""
     try:
-        branch = st.session_state.github_branch_override or st.secrets.get("GITHUB_BRANCH", "jarvis-development")
+        branch = st.session_state.github_branch_override or st.secrets.get("GITHUB_BRANCH", "lea-development")
     except Exception:
-        branch = "jarvis-development"
+        branch = "lea-development"
     if not repo:
         st.info("Configure GITHUB_TOKEN and GITHUB_REPO in Streamlit Secrets to connect a repository.")
     else:
         st.caption(f"Connected target: {repo} · branch: {branch}")
         with st.expander("Branch and pull request controls"):
             base_branch = st.text_input("Create branch from", "main")
-            new_branch = st.text_input("New development branch", "jarvis-task")
+            new_branch = st.text_input("New development branch", "lea-task")
             branch_approved = st.checkbox("I approve creating this branch.", key="approve_new_branch")
             if st.button("Create branch", disabled=not branch_approved):
                 try:
@@ -259,7 +342,7 @@ with github_tab:
                 except Exception as exc:
                     st.error(f"Branch creation failed: {exc}")
             st.divider()
-            pr_title = st.text_input("Draft pull request title", "JARVIS development changes")
+            pr_title = st.text_input("Draft pull request title", "LEA development changes")
             pr_body = st.text_area("Pull request summary", "Review the changes before merging.")
             pr_approved = st.checkbox("I approve opening a draft pull request.", key="approve_draft_pr")
             if st.button("Open draft pull request", disabled=not pr_approved):
@@ -290,7 +373,7 @@ with github_tab:
                 confirm = st.checkbox(f"I approve committing this edit to {branch}.")
                 if st.button("Commit file update", disabled=not confirm):
                     try:
-                        result = write_file(repo, st.session_state.loaded_github_file, edited, branch, "JARVIS: update repository file")
+                        result = write_file(repo, st.session_state.loaded_github_file, edited, branch, "LEA: update repository file")
                         st.success(f"Committed successfully: {result.get('commit',{}).get('html_url','GitHub commit created')}")
                         st.session_state.github_editor = edited
                     except Exception as exc:
@@ -303,7 +386,7 @@ with cad_tab:
     st.warning("The local agent is a first working prototype for rectangular sketch + extrusion only. It is not yet a full CAD copilot for arbitrary parts, assemblies, drawings, or simulations.")
     st.markdown("**Deployment rule:** Streamlit Cloud cannot see your PC's localhost. For direct local control, run this Streamlit app on the same Windows PC as SolidWorks. Remote cloud access needs a separately secured HTTPS tunnel or outbound agent.")
     with st.form("solidworks_block_form"):
-        part_name = st.text_input("Part name", "JARVIS_Block")
+        part_name = st.text_input("Part name", "LEA_Block")
         c1, c2, c3 = st.columns(3)
         length = c1.number_input("Length (mm)", min_value=1.0, max_value=2000.0, value=80.0)
         width = c2.number_input("Width (mm)", min_value=1.0, max_value=2000.0, value=50.0)
@@ -315,7 +398,7 @@ with cad_tab:
             cad_url = st.secrets.get("CAD_AGENT_URL", "http://127.0.0.1:8765").rstrip("/")
             token = st.secrets.get("CAD_AGENT_TOKEN", "")
             if not token:
-                st.error("Set CAD_AGENT_TOKEN in Streamlit Secrets (and JARVIS_CAD_TOKEN in the Windows agent).")
+                st.error("Set CAD_AGENT_TOKEN in Streamlit Secrets (and LEA_CAD_TOKEN in the Windows agent).")
             elif not cad_url.startswith("https://") and "127.0.0.1" not in cad_url and "localhost" not in cad_url:
                 st.error("Remote CAD agents must use HTTPS. Do not expose the local agent directly to the public internet.")
             else:
@@ -333,14 +416,14 @@ with cad_tab:
         except Exception as exc:
             st.error(f"CAD agent request failed: {exc}")
     st.markdown("**Windows setup:**")
-    st.code("py -m pip install -r jarvis/cad_agent/requirements-windows.txt\n$env:JARVIS_CAD_TOKEN = \"your-long-random-token\"\npy jarvis/cad_agent/solidworks_agent.py", language="powershell")
-    st.caption("The agent listens on 127.0.0.1:8765 and writes only to Documents/JARVIS_CAD_OUTPUT. See jarvis/cad_agent/README.md.")
+    st.code("py -m pip install -r lea/cad_agent/requirements-windows.txt\n$env:LEA_CAD_TOKEN = \"your-long-random-token\"\npy lea/cad_agent/solidworks_agent.py", language="powershell")
+    st.caption("The agent listens on 127.0.0.1:8765 and writes only to Documents/LEA_CAD_OUTPUT. See lea/cad_agent/README.md.")
 
 
 with reflection_tab:
     st.subheader("Reflection Engine")
-    st.write("JARVIS reviews feedback, memory retrieval activity, possible duplicates, possible contradictions, and ageing evidence. Findings are review candidates—not automatic truth or automatic deletion.")
-    st.caption("Active project space: " + st.session_state.jarvis_project)
+    st.write("LEA reviews feedback, memory retrieval activity, possible duplicates, possible contradictions, and ageing evidence. Findings are review candidates—not automatic truth or automatic deletion.")
+    st.caption("Active project space: " + st.session_state.lea_project)
     if st.button("Run reflection audit", type="primary"):
         try:
             st.session_state["reflection_report"] = run_reflection()
@@ -412,7 +495,7 @@ with reflection_tab:
         try:
             result = calculate(expression)
             st.session_state["last_calculation"] = result
-            save_calculation(result, st.session_state.jarvis_project)
+            save_calculation(result, st.session_state.lea_project)
         except Exception as exc:
             st.error("Calculation error: " + str(exc))
     calc = st.session_state.get("last_calculation")
@@ -424,7 +507,7 @@ with reflection_tab:
         st.warning(calc["warning"] + " The tool does not infer dimensions or certify an engineering design.")
     st.divider()
     st.markdown("#### Project spaces")
-    st.write("Project-specific evidence and memories are tagged when added; JARVIS retrieves matching project material plus general knowledge. Existing untagged records remain in general.")
+    st.write("Project-specific evidence and memories are tagged when added; LEA retrieves matching project material plus general knowledge. Existing untagged records remain in general.")
     st.write("Known project spaces: " + ", ".join(project_names()))
     usage = project_usage()
     if usage:
@@ -433,6 +516,9 @@ with reflection_tab:
 with system_tab:
     st.subheader("System status and setup")
     st.write("**Configured AI providers**")
+    st.write("**Gemini API key for AI synthesis:** " + ("Configured" if google_search_configured() else "Missing"))
+    st.write("**Google Search Engine ID:** " + ("Configured" if google_cse_id() else "Missing GOOGLE_CSE_CX"))
+    st.write("**Google Search grounding:** " + ("Configured" if google_search_configured() else "Missing Gemini API key"))
     try:
         from core.provider_router import configured_providers
         providers = configured_providers()
@@ -443,9 +529,9 @@ with system_tab:
     except Exception as exc:
         st.error(str(exc))
     st.write("**Optional integrations**")
-    st.write("• Google Programmable Search: GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX")
+    st.write("• Grounded web research: GEMINI_API_KEYS (or GEMINI_API_KEY) + optional GEMINI_SEARCH_MODEL")
     st.write("• GitHub: GITHUB_TOKEN + GITHUB_REPO + GITHUB_BRANCH")
-    st.write("• SolidWorks: Windows local agent prototype is in jarvis/cad_agent; rectangular extrusion only.")
-    st.write("**Learning policy:** JARVIS retrieves only human-approved evidence and approved personal memories. Feedback becomes a candidate, not an automatic truth.")
+    st.write("• SolidWorks: Windows local agent prototype is in lea/cad_agent; rectangular extrusion only.")
+    st.write("**Learning policy:** LEA retrieves only human-approved evidence and approved personal memories. Feedback becomes a candidate, not an automatic truth.")
     st.write("**Critical-thinking mode:** checks assumptions, units, constraints, counterexamples, uncertainty, and alternatives.")
     st.write("**Security:** keys belong in Streamlit Secrets, never in Git commits or chat messages.")

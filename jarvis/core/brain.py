@@ -1,12 +1,13 @@
-"""JARVIS orchestration with evidence-grounded memory and critical-thinking behavior."""
+"""LEA orchestration with evidence-grounded memory and critical-thinking behavior."""
 import io
 import streamlit as st
 from openai import OpenAI
 from core.learning import search_verified, search_memories
 from core.provider_router import generate_reply, _as_keys, _secret
+from integrations.research import research_web
 
 SYSTEM_PROMPT = """
-You are JARVIS: a capable, calm, candid engineering partner inspired by a high-end
+You are LEA: a capable, calm, candid engineering partner inspired by a high-end
 fictional AI assistant, but grounded in real technical limits. You are not a yes-man.
 Help with mechanical engineering, aerospace, CAD, programming, research, projects,
 and practical decisions.
@@ -33,12 +34,32 @@ CRITICAL-THINKING PROTOCOL:
   an unverified claim just because it sounds plausible or appears repeatedly.
 """
 
-def ask_jarvis(messages):
+def ask_lea(messages):
     recent_user = next(
         (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"),
         "",
     )
-    project = st.session_state.get("jarvis_project", "general")
+    project = st.session_state.get("lea_project", "general")
+    # Trigger live Google Search for explicit research and time-sensitive requests.
+    web_result = None
+    web_triggers = (
+        "search the web", "search online", "web research", "find sources",
+        "find papers", "research papers", "latest", "recent developments",
+        "current status", "current version", "today", "this week", "look up",
+        "google search", "find recent", "published studies"
+    )
+    lower_question = recent_user.lower()
+    should_search = any(term in lower_question for term in web_triggers) or (
+        "research" in lower_question and any(term in lower_question for term in
+        ("paper", "source", "study", "journal", "standard", "publication"))
+    )
+    if should_search:
+        try:
+            web_result = research_web(recent_user, limit=8)
+            st.session_state["last_web_research_error"] = ""
+        except Exception as exc:
+            st.session_state["last_web_research_error"] = str(exc)
+
     evidence = search_verified(recent_user, limit=5, project=project) if recent_user else []
     memories = search_memories(recent_user, limit=4, project=project) if recent_user else []
     st.session_state["last_retrieved_knowledge"] = (
@@ -55,15 +76,26 @@ def ask_jarvis(messages):
             "\n\nUSER-REVIEWED VERIFIED EVIDENCE (cite source titles/URLs in your answer "
             "when you rely on it; it may still be incomplete or outdated):\n" + context
         )
+    if web_result:
+        source_lines = "\\n".join(
+            f"- {item['title']}: {item['url']}" for item in web_result["sources"]
+        )
+        instructions += (
+            "\\n\\nLIVE GOOGLE SEARCH-GROUNDED RESEARCH (fresh web material; "
+            "not yet human-verified):\\n"
+            + web_result["answer"]
+            + "\\n\\nGrounding source links:\\n"
+            + (source_lines or "No source URLs were returned in grounding metadata.")
+        )
     if memories:
         context = "\n".join(
             f"[APPROVED USER MEMORY: {item['category']}] {item['content']}"
             for item in memories
         )
         instructions += "\n\nAPPROVED USER CONTEXT (not universal facts):\n" + context
-    clean_messages = [{"role": m["role"], "content": m["content"]} for m in messages]
+    clean_messages = [{"role": m["role"], "content": m["content"]} for m in messages[-12:]]
     answer, provider = generate_reply(clean_messages, instructions)
-    deep_review = st.session_state.get("deep_critique", True)
+    deep_review = st.session_state.get("deep_critique", False)
     engineering_terms = (
         "design", "calculate", "stress", "pressure", "temperature", "solidworks",
         "cad", "simulation", "aerospace", "mechanical", "material", "safety factor",
@@ -85,6 +117,11 @@ def ask_jarvis(messages):
         ]
         answer, review_provider = generate_reply(review_messages, SYSTEM_PROMPT)
         provider = provider + " + review: " + review_provider
+    if web_result and web_result["sources"]:
+        answer += "\\n\\n### Web sources\\n" + "\\n".join(
+            f"- [{item['title']}]({item['url']})" for item in web_result["sources"]
+        )
+        st.session_state["last_web_research"] = web_result
     st.session_state["last_provider"] = provider
     return answer
 
