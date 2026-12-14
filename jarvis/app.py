@@ -83,6 +83,11 @@ with st.sidebar:
     st.metric("Verified sources", learning_status["verified_sources"])
     st.metric("Approved memories", learning_status["approved_memories"])
     st.metric("Conversation messages", len(st.session_state.messages))
+    memory_status = archive_stats()
+    st.metric("Encrypted archived turns", memory_status["total"])
+    st.metric("Memory review candidates", memory_status["candidates"])
+    if not memory_status["encryption_enabled"]:
+        st.warning("Private memory is paused: add LEA_MEMORY_ENCRYPTION_KEY in Streamlit Secrets to enable encrypted conversation storage.")
     st.session_state.speak_replies = st.toggle("Voice response (OpenAI)", value=st.session_state.speak_replies)
     st.session_state.deep_critique = st.toggle("Deep critique (slower, two AI passes)", value=st.session_state.get("deep_critique", False))
     if st.button("Clear conversation", use_container_width=True):
