@@ -3,6 +3,7 @@ import io
 import streamlit as st
 from openai import OpenAI
 from core.learning import search_verified, search_memories
+from core.auto_memory import retrieve_interactions
 from core.provider_router import generate_reply, _as_keys, _secret
 from integrations.research import research_web
 
@@ -62,6 +63,7 @@ def ask_lea(messages):
 
     evidence = search_verified(recent_user, limit=5, project=project) if recent_user else []
     memories = search_memories(recent_user, limit=4, project=project) if recent_user else []
+    historical_turns = retrieve_interactions(recent_user, project=project, limit=3) if recent_user else []
     st.session_state["last_retrieved_knowledge"] = (
         [{"entity_type": "evidence", "id": item["id"]} for item in evidence] +
         [{"entity_type": "memory", "id": item["id"]} for item in memories]
@@ -93,6 +95,21 @@ def ask_lea(messages):
             for item in memories
         )
         instructions += "\n\nAPPROVED USER CONTEXT (not universal facts):\n" + context
+    if historical_turns:
+        historical_context = "\n\n".join(
+            f"[HISTORICAL CONVERSATION · {item['created_at'][:10]} · relevance {item['relevance']}]\n"
+            f"Earlier user request: {item['prompt']}\nEarlier LEA response (historical, not verified evidence): {item['answer'][:2200]}"
+            for item in historical_turns
+        )
+        instructions += (
+            "\n\nRELEVANT ENCRYPTED CONVERSATION HISTORY (use only to understand continuity, "
+            "preferences, prior decisions and project state; it is not verified technical evidence "
+            "and may be outdated or mistaken):\n" + historical_context
+        )
+    st.session_state["last_retrieved_interactions"] = [
+        {"entity_type": "interaction", "id": item["id"], "relevance": item["relevance"]}
+        for item in historical_turns
+    ]
     clean_messages = [{"role": m["role"], "content": m["content"]} for m in messages[-12:]]
     answer, provider = generate_reply(clean_messages, instructions)
     deep_review = st.session_state.get("deep_critique", False)
