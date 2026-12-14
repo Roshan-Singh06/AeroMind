@@ -418,7 +418,25 @@ with cad_tab:
     st.subheader("SolidWorks automation bridge")
     st.write("Create a basic parametric part in the SolidWorks session running on your Windows PC.")
     st.warning("The local agent is a first working prototype for rectangular sketch + extrusion only. It is not yet a full CAD copilot for arbitrary parts, assemblies, drawings, or simulations.")
-    st.markdown("**Deployment rule:** Streamlit Cloud cannot see your PC's localhost. For direct local control, run this Streamlit app on the same Windows PC as SolidWorks. Remote cloud access needs a separately secured HTTPS tunnel or outbound agent.")
+    st.markdown("**Connection rule:** Direct SolidWorks control requires the LEA local agent and this Streamlit app to run on the same Windows PC as SolidWorks. Streamlit Cloud cannot access your PC's localhost.")
+    cad_url = str(st.secrets.get("CAD_AGENT_URL", "http://127.0.0.1:8765")).rstrip("/")
+    local_host = str(st.context.headers.get("host", "")).lower()
+    if "streamlit.app" in local_host:
+        st.error("You are viewing LEA in Streamlit Cloud. It cannot reach the SolidWorks agent on your PC. Start LEA locally using the Windows instructions below.")
+    health_col, health_text_col = st.columns([1, 3])
+    if health_col.button("Test local SolidWorks connection"):
+        try:
+            health = requests.get(cad_url + "/health", timeout=4)
+            health.raise_for_status()
+            st.session_state["cad_agent_health"] = health.json()
+            st.success("Local agent is reachable.")
+        except Exception as exc:
+            st.session_state["cad_agent_health"] = None
+            st.error(f"Local agent not reachable: {exc}")
+    if st.session_state.get("cad_agent_health"):
+        health_text_col.success("LEA CAD agent: online")
+    else:
+        health_text_col.caption("Agent status: not yet checked")
     with st.form("solidworks_block_form"):
         part_name = st.text_input("Part name", "LEA_Block")
         c1, c2, c3 = st.columns(3)
@@ -450,8 +468,8 @@ with cad_tab:
         except Exception as exc:
             st.error(f"CAD agent request failed: {exc}")
     st.markdown("**Windows setup:**")
-    st.code("py -m pip install -r lea/cad_agent/requirements-windows.txt\n$env:LEA_CAD_TOKEN = \"your-long-random-token\"\npy lea/cad_agent/solidworks_agent.py", language="powershell")
-    st.caption("The agent listens on 127.0.0.1:8765 and writes only to Documents/LEA_CAD_OUTPUT. See lea/cad_agent/README.md.")
+    st.code("py -m pip install -r requirements.txt\npy -m pip install -r jarvis/cad_agent/requirements-windows.txt\n$env:LEA_CAD_TOKEN = \"your-long-random-token-at-least-24-characters\"\npy jarvis/cad_agent/solidworks_agent.py", language="powershell")
+    st.caption("Run these commands from the cloned AeroMind repository folder. The agent listens only on 127.0.0.1:8765 and saves parts under Documents/LEA_CAD_OUTPUT. Keep the agent window open. In a second PowerShell window, run: streamlit run jarvis/app.py.")
 
 
 with reflection_tab:
