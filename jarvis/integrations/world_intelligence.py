@@ -103,20 +103,25 @@ def _globe():
         font=dict(color="#d7edf8"), showlegend=False)
     return fig
 
+@st.fragment(run_every="1s")
+def render_world_clocks():
+    now = datetime.now(timezone.utc)
+    clocks = st.columns(4)
+    for col, (label, zone) in zip(clocks, TIMEZONES):
+        local = now.astimezone(ZoneInfo(zone))
+        col.markdown(f'<div class="pulse-clock"><div>{label}</div><strong>{local:%H:%M:%S}</strong><small>{local:%a, %d %b %Y}</small></div>', unsafe_allow_html=True)
+
+
 def render_world_dashboard():
     st.markdown("""
     <div class="pulse-hero">
       <div class="pulse-kicker">LEA / GLOBAL INTELLIGENCE NETWORK</div>
       <div class="pulse-title">WORLD <span>PULSE</span></div>
       <div class="pulse-sub">A live window into technology, research and the people shaping tomorrow.</div>
-      <div class="pulse-status"><i></i> DATA LINK ACTIVE · PUBLIC SOURCES · AUTO-REFRESH 15 MIN</div>
+      <div class="pulse-status"><i></i> DATA LINK ACTIVE · PUBLIC SOURCES · LIVE CLOCKS · 15 MIN CACHE</div>
     </div>
     """, unsafe_allow_html=True)
-    now = datetime.now(timezone.utc)
-    clocks = st.columns(4)
-    for col, (label, zone) in zip(clocks, TIMEZONES):
-        local = now.astimezone(ZoneInfo(zone))
-        col.markdown(f'<div class="pulse-clock"><div>{label}</div><strong>{local:%H:%M:%S}</strong><small>{local:%a, %d %b %Y}</small></div>', unsafe_allow_html=True)
+    render_world_clocks()
 
     st.markdown('<div class="pulse-section-label">01 / PLANETARY TECHNOLOGY NETWORK</div>', unsafe_allow_html=True)
     globe_col, intel_col = st.columns([1.65, 1])
