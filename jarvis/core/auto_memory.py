@@ -90,3 +90,43 @@ def archive_stats():
             FROM interaction_archive""").fetchone()
     return {"total": row["total"] or 0, "candidates": row["candidates"] or 0,
             "archived": row["archived"] or 0, "encryption_enabled": bool(_key())}
+
+def retrieve_interactions(query, project="general", limit=3, scan_limit=500):
+    """Retrieve encrypted historical turns by relevance without treating them as verified facts."""
+    cipher = _cipher()
+    if cipher is None or not (query or "").strip():
+        return []
+    query_terms = set(re.findall(r"[a-z0-9]{3,}", query.lower()))
+    if not query_terms:
+        return []
+    project = (project or "general")[:40]
+    with _db() as db:
+        rows = db.execute(
+            "SELECT id,prompt_cipher,answer_cipher,project,importance,frequency,status,created_at "
+            "FROM interaction_archive WHERE project IN (?, 'general') "
+            "ORDER BY created_at DESC LIMIT ?",
+            (project, scan_limit),
+        ).fetchall()
+    ranked = []
+    for row in rows:
+        try:
+            prompt = cipher.decrypt(row["prompt_cipher"]).decode("utf-8")
+            answer = cipher.decrypt(row["answer_cipher"]).decode("utf-8")
+        except Exception:
+            continue
+        terms = set(re.findall(r"[a-z0-9]{3,}", (prompt + " " + answer[:1800]).lower()))
+        if not terms:
+            continue
+        overlap = len(query_terms & terms) / len(query_terms)
+        density = len(query_terms & terms) / max(1, len(query_terms | terms))
+        score = 0.75 * overlap + 0.25 * density + min(row["importance"], 10) * 0.003
+        if score >= 0.10:
+            ranked.append({
+                "id": row["id"], "prompt": prompt, "answer": answer,
+                "project": row["project"], "importance": row["importance"],
+                "frequency": row["frequency"], "status": row["status"],
+                "created_at": row["created_at"], "relevance": round(score, 3),
+            })
+    ranked.sort(key=lambda item: (item["relevance"], item["importance"], item["created_at"]), reverse=True)
+    return ranked[:max(1, min(int(limit), 5))]
+
